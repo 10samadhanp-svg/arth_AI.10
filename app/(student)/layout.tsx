@@ -1,0 +1,47 @@
+import { Suspense, type ReactNode } from "react";
+import { redirect } from "next/navigation";
+import { AppShell } from "@/components/layout";
+import { LogoutButton } from "@/components/features/auth/logout-button";
+import { getCurrentStudentProfile } from "@/lib/supabase/profile";
+
+async function StudentShell({ children }: { children: ReactNode }) {
+  const profile = await getCurrentStudentProfile();
+  if (!profile) {
+    redirect("/login/student");
+  }
+
+  return (
+    <AppShell
+      user={{
+        name: profile.fullName,
+        subtitle: profile.subtitle,
+        initials: profile.initials,
+      }}
+      logoutSlot={<LogoutButton />}
+    >
+      {children}
+    </AppShell>
+  );
+}
+
+function StudentShellFallback() {
+  return (
+    <div className="flex min-h-screen w-full bg-surface">
+      <div className="hidden w-[248px] shrink-0 bg-sidebar lg:block" />
+      <main className="flex-1 px-4 py-6 sm:px-6 lg:px-7">
+        <div className="mx-auto max-w-6xl animate-pulse space-y-4">
+          <div className="h-8 w-56 rounded-control bg-surface-muted" />
+          <div className="h-64 rounded-card bg-card border border-border-subtle" />
+        </div>
+      </main>
+    </div>
+  );
+}
+
+export default function StudentLayout({ children }: { children: ReactNode }) {
+  return (
+    <Suspense fallback={<StudentShellFallback />}>
+      <StudentShell>{children}</StudentShell>
+    </Suspense>
+  );
+}

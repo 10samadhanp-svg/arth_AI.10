@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Menu } from "lucide-react";
 import { Sidebar, type SidebarNavItem, type SidebarUser } from "./sidebar";
@@ -10,6 +10,7 @@ export interface MobileTopBarProps {
   activeHref?: string;
   user?: SidebarUser;
   onSettingsClick?: () => void;
+  logoutSlot?: ReactNode;
 }
 
 export function MobileTopBar({
@@ -17,6 +18,7 @@ export function MobileTopBar({
   activeHref,
   user,
   onSettingsClick,
+  logoutSlot,
 }: MobileTopBarProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -114,6 +116,7 @@ export function MobileTopBar({
           activeHref={activeHref}
           user={user}
           onSettingsClick={onSettingsClick}
+          logoutSlot={logoutSlot}
           onNavigate={() => setDrawerOpen(false)}
           onClose={() => setDrawerOpen(false)}
           className="h-full w-full"

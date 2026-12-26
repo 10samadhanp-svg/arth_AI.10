@@ -1,8 +1,11 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { Button, PasswordField, Select, TextField } from "@/components/ui";
+import { createClient } from "@/lib/supabase/client";
 
 interface RegisterErrors {
   fullName?: string;
@@ -39,6 +42,23 @@ const semesterOptions = [
   { value: "Diploma / Other", label: "Diploma / Other" },
 ];
 
+function mapRegisterError(message: string): string {
+  const lower = message.toLowerCase();
+  if (lower.includes("already registered") || lower.includes("already exists")) {
+    return "An account with this email already exists. Try signing in instead.";
+  }
+  if (lower.includes("password should be")) {
+    return "Please choose a stronger password (at least 8 characters).";
+  }
+  if (lower.includes("rate limit")) {
+    return "Too many attempts right now. Please wait a minute and try again.";
+  }
+  if (lower.includes("not configured")) {
+    return message;
+  }
+  return message || "Unable to create your account right now. Please try again.";
+}
+
 export function StudentRegisterForm() {
   const router = useRouter();
   const [fullName, setFullName] = useState("");
@@ -51,6 +71,8 @@ export function StudentRegisterForm() {
   const [language, setLanguage] = useState<"en" | "mr">("en");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [errors, setErrors] = useState<RegisterErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const nameRef = useRef<HTMLDivElement>(null);
@@ -59,8 +81,9 @@ export function StudentRegisterForm() {
   const confirmRef = useRef<HTMLDivElement>(null);
   const termsRef = useRef<HTMLInputElement>(null);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setFormError(null);
 
     const nextErrors: RegisterErrors = {};
     const trimmedName = fullName.trim();
@@ -114,11 +137,86 @@ export function StudentRegisterForm() {
     }
 
     setSubmitting(true);
-    router.push("/dashboard");
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase.auth.signUp({
+        email: trimmedEmail,
+        password,
+        options: {
+          data: {
+            full_name: trimmedName,
+            role: "student",
+            institution: institution.trim() || null,
+            branch,
+            semester,
+            preferred_language: language,
+          },
+        },
+      });
+
+      if (error) {
+        setFormError(mapRegisterError(error.message));
+        setSubmitting(false);
+        return;
+      }
+
+      if (data.session) {
+        router.push("/dashboard");
+        router.refresh();
+        return;
+      }
+
+      setConfirmationEmail(trimmedEmail);
+      setSubmitting(false);
+    } catch (err) {
+      setFormError(
+        err instanceof Error
+          ? mapRegisterError(err.message)
+          : "Unable to create your account right now. Please try again."
+      );
+      setSubmitting(false);
+    }
   };
+
+  if (confirmationEmail) {
+    return (
+      <div
+        role="status"
+        className="flex flex-col gap-4 rounded-control border border-success/25 bg-success-bg p-5 text-sm text-success"
+      >
+        <div className="flex items-start gap-2.5">
+          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          <div className="flex flex-col gap-1">
+            <p className="font-heading font-semibold">Check your email</p>
+            <p className="text-xs leading-relaxed">
+              We sent a confirmation link to{" "}
+              <span className="font-mono font-semibold">{confirmationEmail}</span>
+              . Open it to activate your account, then sign in.
+            </p>
+          </div>
+        </div>
+        <Link
+          href="/login/student"
+          className="inline-flex h-10 w-fit items-center justify-center rounded-control bg-primary px-4 text-xs font-medium text-white transition-colors duration-150 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          Go to Student Login
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
+      {formError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-control border border-error/25 bg-error-bg px-3.5 py-2.5 text-xs font-medium text-error"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{formError}</span>
+        </div>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2">
         <div ref={nameRef}>
           <TextField

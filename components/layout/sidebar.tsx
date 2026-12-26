@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -54,6 +55,7 @@ export interface SidebarProps {
   activeHref?: string;
   user?: SidebarUser;
   onSettingsClick?: () => void;
+  logoutSlot?: ReactNode;
   onNavigate?: () => void;
   onClose?: () => void;
   className?: string;
@@ -64,6 +66,7 @@ export function Sidebar({
   activeHref,
   user = defaultUser,
   onSettingsClick,
+  logoutSlot,
   onNavigate,
   onClose,
   className = "",
@@ -177,7 +180,7 @@ export function Sidebar({
           <span>My Library</span>
         </Link>
 
-        {onSettingsClick ? (
+        {onSettingsClick && (
           <button
             type="button"
             onClick={() => {
@@ -189,16 +192,9 @@ export function Sidebar({
             <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Settings</span>
           </button>
-        ) : (
-          <Link
-            href="/dashboard#settings"
-            onClick={onNavigate}
-            className="flex items-center gap-2.5 rounded-control border border-transparent px-3 py-2 text-sm font-medium text-sidebar-muted transition-colors duration-150 hover:bg-navy-surface/60 hover:text-on-sidebar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Settings</span>
-          </Link>
         )}
+
+        {logoutSlot}
 
         <div className="mt-2 flex items-center gap-2.5 rounded-control border border-navy-border bg-navy-surface/50 px-2.5 py-2">
           <span

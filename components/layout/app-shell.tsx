@@ -8,6 +8,7 @@ export interface AppShellProps {
   activeHref?: string;
   user?: SidebarUser;
   onSettingsClick?: () => void;
+  logoutSlot?: ReactNode;
   className?: string;
 }
 
@@ -17,6 +18,7 @@ export function AppShell({
   activeHref,
   user,
   onSettingsClick,
+  logoutSlot,
   className = "",
 }: AppShellProps) {
   return (
@@ -27,6 +29,7 @@ export function AppShell({
           activeHref={activeHref}
           user={user}
           onSettingsClick={onSettingsClick}
+          logoutSlot={logoutSlot}
         />
       </div>
 
@@ -35,6 +38,7 @@ export function AppShell({
         activeHref={activeHref}
         user={user}
         onSettingsClick={onSettingsClick}
+        logoutSlot={logoutSlot}
       />
 
       <main className={`min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-7 lg:py-6 ${className}`}>

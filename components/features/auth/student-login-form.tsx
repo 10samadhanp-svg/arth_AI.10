@@ -2,7 +2,9 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { AlertCircle } from "lucide-react";
 import { Button, PasswordField, TextField } from "@/components/ui";
+import { createClient } from "@/lib/supabase/client";
 
 interface LoginErrors {
   email?: string;
@@ -11,19 +13,35 @@ interface LoginErrors {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+function mapLoginError(message: string): string {
+  const lower = message.toLowerCase();
+  if (lower.includes("invalid login credentials")) {
+    return "Incorrect email or password. Please try again.";
+  }
+  if (lower.includes("email not confirmed")) {
+    return "Please verify your email address before signing in.";
+  }
+  if (lower.includes("not configured")) {
+    return message;
+  }
+  return message || "Unable to sign in right now. Please try again.";
+}
+
 export function StudentLoginForm() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
   const [errors, setErrors] = useState<LoginErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const emailRef = useRef<HTMLDivElement>(null);
   const passwordRef = useRef<HTMLDivElement>(null);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setFormError(null);
 
     const nextErrors: LoginErrors = {};
     const trimmedEmail = email.trim();
@@ -50,11 +68,43 @@ export function StudentLoginForm() {
     }
 
     setSubmitting(true);
-    router.push("/dashboard");
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.signInWithPassword({
+        email: trimmedEmail,
+        password,
+      });
+
+      if (error) {
+        setFormError(mapLoginError(error.message));
+        setSubmitting(false);
+        return;
+      }
+
+      router.push("/dashboard");
+      router.refresh();
+    } catch (err) {
+      setFormError(
+        err instanceof Error
+          ? mapLoginError(err.message)
+          : "Unable to sign in right now. Please try again."
+      );
+      setSubmitting(false);
+    }
   };
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+      {formError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-control border border-error/25 bg-error-bg px-3.5 py-2.5 text-xs font-medium text-error"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{formError}</span>
+        </div>
+      )}
+
       <div ref={emailRef}>
         <TextField
           name="email"
