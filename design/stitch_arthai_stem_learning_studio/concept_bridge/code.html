@@ -1,0 +1,465 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Concept Bridge — ArthAI STEM Visual Learning Studio</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#315FA8',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#264C8A',
+        'highlight': '#EAF0FA',
+        'on-highlight': '#1D3D72',
+        'sidebar': '#101C35',
+        'on-sidebar': '#F1F5F9',
+        'sidebar-muted': '#94A3B8',
+        'navy-surface': '#192945',
+        'on-navy-surface': '#F8FAFC',
+        'navy-border': '#2B3F63',
+        'surface': '#F5F6F8',
+        'on-surface': '#182337',
+        'on-surface-variant': '#5D677A',
+        'card': '#FFFFFF',
+        'on-card': '#182337',
+        'surface-muted': '#EDF0F5',
+        'border-subtle': '#E1E5EC',
+        'border-strong': '#C7D0DE',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-bg': '#DCFCE7',
+        'on-success-bg': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-bg': '#FEF3C7',
+        'on-warning-bg': '#78350F',
+        'error': '#B91C1C',
+        'on-error': '#FFFFFF',
+        'error-bg': '#FEE2E2',
+        'on-error-bg': '#7F1D1D',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '28px',
+        'sidebar-w': '248px',
+      },
+      fontFamily: {
+        'display': ['"Mona Sans"', 'sans-serif'],
+        'headline': ['"Mona Sans"', 'sans-serif'],
+        'title': ['"Mona Sans"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '15px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'tooltip-enter': '150ms',
+        'panel-slide': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'tooltip-enter': '0ms',
+        'panel-slide': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'tooltip-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'panel-slide': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'wght' 350; }
+    [hidden] { display: none !important; }
+    .bridge-node { cursor: pointer; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col lg:flex-row bg-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Mobile Header -->
+    <header class="lg:hidden flex items-center justify-between px-gutter-md py-gutter-sm bg-sidebar text-on-sidebar border-b border-navy-border sticky top-0 z-30">
+      <div class="flex items-center gap-gutter-sm">
+        <button type="button" onclick="toggleMobileNav()" aria-label="Open navigation menu" class="p-gutter-xs rounded hover:bg-navy-surface text-on-sidebar">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">menu</span>
+        </button>
+        <span class="font-headline text-title-md text-on-sidebar">ArthAI · Concept Bridge</span>
+      </div>
+      <span class="w-8 h-8 rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center">AK</span>
+    </header>
+
+    <!-- Fixed Left Sidebar -->
+    <aside id="arthai-sidebar" class="hidden lg:flex lg:flex-col lg:w-sidebar-w lg:shrink-0 bg-sidebar text-on-sidebar border-r border-navy-border min-h-[1024px] justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-gutter-lg p-gutter-md">
+        <div class="flex items-center justify-between px-gutter-xs pt-gutter-xs">
+          <a href="../dashboard/Dashboard.html" class="flex items-center gap-gutter-sm">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <rect width="32" height="32" rx="8" fill="#315FA8"></rect>
+              <path d="M16 7L24 23H20.2L18.4 19.2H13.6L11.8 23H8L16 7ZM16 12.8L14.5 16.2H17.5L16 12.8Z" fill="#FFFFFF"></path>
+            </svg>
+            <div class="flex flex-col">
+              <span data-design-text-token="headline-md" class="font-headline text-headline-md text-on-sidebar leading-tight">ArthAI</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-sidebar-muted">STEM Learning Studio</span>
+            </div>
+          </a>
+        </div>
+
+        <nav aria-label="Primary Navigation" class="flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-muted uppercase px-gutter-sm pb-gutter-xs">Workspace</span>
+          <a href="../dashboard/Dashboard.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Home / Dashboard</span>
+          </a>
+          <a href="../ai-tutor/AITutor.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">psychology</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">AI Tutor</span>
+          </a>
+          <a href="../visual-studio/VisualStudio.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">auto_stories</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Visual Studio</span>
+          </a>
+          <a href="../diagram-explorer/DiagramExplorer.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">account_tree</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Diagram Explorer</span>
+          </a>
+          <a href="../concept-bridge/ConceptBridge.html" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded bg-navy-surface text-on-navy-surface border border-navy-border transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm bg-primary text-on-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[17px]" aria-hidden="true">hub</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Concept Bridge</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex flex-col gap-gutter-md p-gutter-md border-t border-navy-border">
+        <nav aria-label="Secondary Navigation" class="flex flex-col gap-gutter-xs">
+          <a href="../my-library/MyLibrary.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bookmarks</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">My Library</span>
+          </a>
+          <a href="../dashboard/Dashboard.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Settings</span>
+          </a>
+        </nav>
+        <div class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded bg-navy-surface border border-navy-border">
+          <div class="w-8 h-8 rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center shrink-0">AK</div>
+          <div class="flex flex-col min-w-0">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-navy-surface">Aarav Kulkarni</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-sidebar-muted">B.Tech ECE · Sem 4</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 min-w-0 px-gutter-md md:px-page-margin py-gutter-lg flex flex-col gap-gutter-lg">
+
+      <!-- Top Header & Concept Pairing Inputs -->
+      <header class="bg-card border border-border-subtle rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-sm">
+          <div>
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Connect Ideas. Discover Relationships.</h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">
+              Understand difficult concepts by exploring the connections between different subjects.
+            </p>
+          </div>
+          <div class="flex items-center gap-gutter-xs">
+            <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-border-subtle bg-surface hover:border-primary font-label text-label-md text-on-surface">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">bookmark_add</span> Save
+            </button>
+            <a href="../ai-tutor/AITutor.html" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-border-subtle bg-surface hover:border-primary font-label text-label-md text-on-surface">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">psychology</span> Ask AI
+            </a>
+          </div>
+        </div>
+
+        <!-- Concept A & Concept B Inputs -->
+        <div class="grid grid-cols-1 md:grid-cols-11 gap-gutter-sm items-end">
+          <label class="md:col-span-4 flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary uppercase">Concept A · Computer Science</span>
+            <input id="concept-a" type="text" value="Neural Networks" class="rounded border border-border-subtle bg-highlight px-gutter-md py-gutter-sm font-title text-title-md text-on-surface focus:border-primary focus:ring-primary">
+          </label>
+
+          <div class="md:col-span-1 flex justify-center pb-gutter-xs">
+            <button type="button" onclick="swapConcepts()" aria-label="Swap concepts" class="w-9 h-9 rounded border border-border-subtle bg-card text-on-surface-variant hover:text-primary hover:bg-highlight flex items-center justify-center">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">swap_horiz</span>
+            </button>
+          </div>
+
+          <label class="md:col-span-4 flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant uppercase">Concept B · Neuroscience</span>
+            <input id="concept-b" type="text" value="Human Brain" class="rounded border border-border-subtle bg-surface px-gutter-md py-gutter-sm font-title text-title-md text-on-surface focus:border-primary focus:ring-primary">
+          </label>
+
+          <div class="md:col-span-2">
+            <button type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg transition-colors">
+              <span class="material-symbols-outlined text-[17px]" aria-hidden="true">hub</span>
+              <span>Connect Concepts</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Suggested Concepts -->
+        <div class="flex flex-wrap items-center gap-gutter-xs pt-gutter-xs">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant mr-gutter-xs">Suggested bridges:</span>
+          <button type="button" class="px-gutter-sm py-gutter-xs rounded-full bg-surface border border-border-subtle hover:border-primary font-body text-body-sm text-on-surface">RC Filter ↔ Mechanical Damper</button>
+          <button type="button" class="px-gutter-sm py-gutter-xs rounded-full bg-surface border border-border-subtle hover:border-primary font-body text-body-sm text-on-surface">Kirchhoff&#39;s Law ↔ Fluid Flow</button>
+          <button type="button" class="px-gutter-sm py-gutter-xs rounded-full bg-surface border border-border-subtle hover:border-primary font-body text-body-sm text-on-surface">Entropy ↔ Information Theory</button>
+        </div>
+      </header>
+
+      <!-- Main Split: Relationship Map + Explore the Connection Panel -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-md items-stretch">
+
+        <!-- Interactive Relationship Map -->
+        <section aria-label="Concept Relationship Map" class="xl:col-span-7 bg-sidebar rounded-xl border border-navy-border p-gutter-lg flex flex-col justify-between gap-gutter-md">
+          <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-on-navy-surface">Interactive Relationship Map</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-sidebar-muted">Click any bridge node to inspect</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-gutter-xs">
+              <button type="button" class="px-gutter-sm py-gutter-xs rounded bg-navy-surface border border-navy-border text-on-navy-surface hover:border-primary font-label text-label-sm">Expand Connections</button>
+              <button type="button" class="px-gutter-sm py-gutter-xs rounded bg-navy-surface border border-navy-border text-sidebar-muted hover:text-on-navy-surface font-label text-label-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="bg-navy-surface border border-navy-border rounded-lg p-gutter-sm">
+            <svg viewBox="0 0 680 400" class="w-full h-auto" role="img" aria-label="Relationship map connecting Neural Networks and Human Brain via 6 shared concept nodes">
+              <!-- Connecting Lines with Labels -->
+              <line x1="125" y1="200" x2="340" y2="54" stroke="#315FA8" stroke-width="2"></line>
+              <line x1="555" y1="200" x2="340" y2="54" stroke="#315FA8" stroke-width="2"></line>
+              <text x="220" y="112" fill="#94A3B8" font-family="Commissioner, sans-serif" font-size="10" text-anchor="middle">Backpropagation</text>
+              <text x="460" y="112" fill="#94A3B8" font-family="Commissioner, sans-serif" font-size="10" text-anchor="middle">Hebbian Plasticity</text>
+
+              <line x1="125" y1="200" x2="340" y2="112" stroke="#2B3F63" stroke-width="1.8"></line>
+              <line x1="555" y1="200" x2="340" y2="112" stroke="#2B3F63" stroke-width="1.8"></line>
+
+              <line x1="125" y1="200" x2="340" y2="170" stroke="#6690DD" stroke-width="2.5"></line>
+              <line x1="555" y1="200" x2="340" y2="170" stroke="#6690DD" stroke-width="2.5"></line>
+              <text x="225" y="176" fill="#EAF0FA" font-family="Commissioner, sans-serif" font-size="10" text-anchor="middle">Feature Hierarchy</text>
+              <text x="455" y="176" fill="#EAF0FA" font-family="Commissioner, sans-serif" font-size="10" text-anchor="middle">Visual Cortex</text>
+
+              <line x1="125" y1="200" x2="340" y2="230" stroke="#2B3F63" stroke-width="1.8"></line>
+              <line x1="555" y1="200" x2="340" y2="230" stroke="#2B3F63" stroke-width="1.8"></line>
+
+              <line x1="125" y1="200" x2="340" y2="288" stroke="#315FA8" stroke-width="2"></line>
+              <line x1="555" y1="200" x2="340" y2="288" stroke="#315FA8" stroke-width="2"></line>
+              <text x="225" y="254" fill="#94A3B8" font-family="Commissioner, sans-serif" font-size="10" text-anchor="middle">Scalar Weights</text>
+              <text x="455" y="254" fill="#94A3B8" font-family="Commissioner, sans-serif" font-size="10" text-anchor="middle">Synapses</text>
+
+              <line x1="125" y1="200" x2="340" y2="346" stroke="#2B3F63" stroke-width="1.8"></line>
+              <line x1="555" y1="200" x2="340" y2="346" stroke="#2B3F63" stroke-width="1.8"></line>
+
+              <!-- Central Node A: Neural Networks -->
+              <rect x="24" y="160" width="150" height="80" rx="8" fill="#315FA8" stroke="#EAF0FA" stroke-width="2"></rect>
+              <text x="99" y="196" text-anchor="middle" fill="#FFFFFF" font-family="Mona Sans, sans-serif" font-size="13" font-weight="700">Neural Networks</text>
+              <text x="99" y="216" text-anchor="middle" fill="#EAF0FA" font-family="Commissioner, sans-serif" font-size="10.5">Artificial · Silicon</text>
+
+              <!-- Central Node B: Human Brain -->
+              <rect x="506" y="160" width="150" height="80" rx="8" fill="#101C35" stroke="#6690DD" stroke-width="2"></rect>
+              <text x="581" y="196" text-anchor="middle" fill="#F8FAFC" font-family="Mona Sans, sans-serif" font-size="13" font-weight="700">Human Brain</text>
+              <text x="581" y="216" text-anchor="middle" fill="#94A3B8" font-family="Commissioner, sans-serif" font-size="10.5">Biological · ~86B Neurons</text>
+
+              <!-- 6 Relationship Nodes -->
+              <g class="bridge-node" onclick="selectBridge(&#39;learning&#39;)">
+                <rect x="262" y="34" width="156" height="40" rx="20" fill="#101C35" stroke="#315FA8" stroke-width="1.5"></rect>
+                <text x="340" y="58" text-anchor="middle" fill="#F1F5F9" font-family="Commissioner, sans-serif" font-size="11.5" font-weight="600">Learning</text>
+              </g>
+              <g class="bridge-node" onclick="selectBridge(&#39;memory&#39;)">
+                <rect x="262" y="92" width="156" height="40" rx="20" fill="#101C35" stroke="#2B3F63" stroke-width="1.5"></rect>
+                <text x="340" y="116" text-anchor="middle" fill="#F1F5F9" font-family="Commissioner, sans-serif" font-size="11.5" font-weight="600">Memory</text>
+              </g>
+              <g class="bridge-node" onclick="selectBridge(&#39;pattern&#39;)">
+                <rect x="262" y="150" width="156" height="40" rx="20" fill="#315FA8" stroke="#EAF0FA" stroke-width="2"></rect>
+                <text x="340" y="174" text-anchor="middle" fill="#FFFFFF" font-family="Commissioner, sans-serif" font-size="11.5" font-weight="700">Pattern Recognition</text>
+              </g>
+              <g class="bridge-node" onclick="selectBridge(&#39;processing&#39;)">
+                <rect x="262" y="210" width="156" height="40" rx="20" fill="#101C35" stroke="#2B3F63" stroke-width="1.5"></rect>
+                <text x="340" y="234" text-anchor="middle" fill="#F1F5F9" font-family="Commissioner, sans-serif" font-size="11.5" font-weight="600">Information Processing</text>
+              </g>
+              <g class="bridge-node" onclick="selectBridge(&#39;connections&#39;)">
+                <rect x="262" y="268" width="156" height="40" rx="20" fill="#101C35" stroke="#315FA8" stroke-width="1.5"></rect>
+                <text x="340" y="292" text-anchor="middle" fill="#F1F5F9" font-family="Commissioner, sans-serif" font-size="11.5" font-weight="600">Neural Connections</text>
+              </g>
+              <g class="bridge-node" onclick="selectBridge(&#39;adaptation&#39;)">
+                <rect x="262" y="326" width="156" height="40" rx="20" fill="#101C35" stroke="#2B3F63" stroke-width="1.5"></rect>
+                <text x="340" y="350" text-anchor="middle" fill="#F1F5F9" font-family="Commissioner, sans-serif" font-size="11.5" font-weight="600">Adaptation</text>
+              </g>
+            </svg>
+          </div>
+        </section>
+
+        <!-- Explore the Connection Panel -->
+        <aside aria-label="Explore the Connection" class="xl:col-span-5 bg-card border border-border-subtle rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between border-b border-border-subtle pb-gutter-sm">
+            <div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary uppercase">Explore the Connection</span>
+              <h2 id="bridge-node-title" data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Pattern Recognition</h2>
+            </div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm bg-highlight text-on-highlight px-gutter-sm py-gutter-xs rounded-full">Selected Node</span>
+          </div>
+
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="bg-surface border border-border-subtle rounded p-gutter-md">
+              <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Similarities</h3>
+              <p id="bridge-sim" data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-gutter-xs">
+                Both extract hierarchical features—early layers/V1 cortex detect edges and gradients, while deeper layers assemble faces, objects, or semantic meaning.
+              </p>
+            </div>
+
+            <div class="bg-surface border border-border-subtle rounded p-gutter-md">
+              <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Differences</h3>
+              <p id="bridge-diff" data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-gutter-xs">
+                The human brain generalizes from a handful of examples using ~20W of power, whereas artificial neural networks require large labeled datasets and megawatts during training.
+              </p>
+            </div>
+
+            <div class="bg-surface border border-border-subtle rounded p-gutter-md">
+              <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Shared Principles</h3>
+              <p id="bridge-prin" data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-gutter-xs">
+                Distributed representation: knowledge is encoded across connection strengths (weights / synapses) rather than stored in a single isolated cell.
+              </p>
+            </div>
+
+            <div class="bg-surface border border-border-subtle rounded p-gutter-md">
+              <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Important Distinctions</h3>
+              <p id="bridge-dist" data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-gutter-xs">
+                Biological neurons communicate via sparse, asynchronous spike timing, while standard ANNs pass continuous floating-point activations synchronously.
+              </p>
+            </div>
+
+            <div class="bg-highlight border border-border-subtle rounded p-gutter-md">
+              <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-on-highlight">Practical Applications</h3>
+              <p id="bridge-app" data-design-text-token="body-sm" class="font-body text-body-sm text-on-highlight mt-gutter-xs">
+                Medical MRI anomaly detection, autonomous robotics vision, and neuromorphic chips modeled on biological spiking efficiency.
+              </p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function swapConcepts() {
+      const a = document.getElementById('concept-a');
+      const b = document.getElementById('concept-b');
+      const tmp = a.value; a.value = b.value; b.value = tmp;
+    }
+    const bridgeData = {
+      learning: {
+        title: 'Learning',
+        sim: 'Both adjust connection strengths based on prediction errors and repeated exposure to stimuli.',
+        diff: 'ANNs rely on global backpropagation of gradients; biological brains use local synaptic rules like Spike-Timing-Dependent Plasticity.',
+        prin: 'Iterative error minimization improves future predictions over time.',
+        dist: 'Backpropagation requires symmetric backward weights, which biological tissue does not implement directly.',
+        app: 'Adaptive prosthetics and reinforcement learning controllers.'
+      },
+      memory: {
+        title: 'Memory',
+        sim: 'Both store patterns across distributed networks rather than in a single address.',
+        diff: 'ANNs separate training (weights) from inference; human memory consolidates continuously during sleep.',
+        prin: 'Associative recall: partial cues reactivate entire stored representations.',
+        dist: 'ANNs suffer catastrophic forgetting when learning new tasks without replay.',
+        app: 'Vector databases, Hopfield associative memory, and LLM retrieval.'
+      },
+      pattern: {
+        title: 'Pattern Recognition',
+        sim: 'Both extract hierarchical features—early layers/V1 cortex detect edges and gradients, while deeper layers assemble objects.',
+        diff: 'The human brain generalizes from a handful of examples using ~20W of power, whereas ANNs require large labeled datasets.',
+        prin: 'Distributed representation: knowledge is encoded across connection strengths rather than in a single isolated cell.',
+        dist: 'Biological neurons fire sparse spikes, while standard ANNs pass continuous floating-point activations.',
+        app: 'Medical MRI anomaly detection, autonomous vision, and neuromorphic chips.'
+      },
+      processing: {
+        title: 'Information Processing',
+        sim: 'Both integrate weighted inputs and apply a non-linear threshold before firing an output.',
+        diff: 'GPUs execute matrix multiplications in lockstep; the brain processes asynchronously in parallel.',
+        prin: 'Thresholded non-linearity enables complex decision boundaries.',
+        dist: 'Neurotransmitters modulate brain signals chemically, adding statefulness absent in basic perceptrons.',
+        app: 'Edge AI accelerators and brain-computer interfaces.'
+      },
+      connections: {
+        title: 'Neural Connections',
+        sim: 'Nodes (neurons) connect via directed weighted edges (axons/synapses) to form dense graphs.',
+        diff: 'Brain wiring is 3D and physically constrained by metabolic cost; ANNs use arbitrary tensor topologies.',
+        prin: 'Graph connectivity determines representational capacity.',
+        dist: 'Biological synapses can grow or prune dynamically (neuroplasticity).',
+        app: 'Graph Neural Networks and sparse pruning techniques.'
+      },
+      adaptation: {
+        title: 'Adaptation',
+        sim: 'Both rewire or fine-tune responses when the environment or input distribution shifts.',
+        diff: 'Humans adapt online in real time; deployed ANNs typically remain frozen until retrained.',
+        prin: 'Plasticity balanced with stability prevents overwriting core skills.',
+        dist: 'Biological adaptation includes hormonal and attentional gating.',
+        app: 'Continual learning agents and adaptive control systems.'
+      }
+    };
+    function selectBridge(key) {
+      const d = bridgeData[key]; if (!d) return;
+      document.getElementById('bridge-node-title').textContent = d.title;
+      document.getElementById('bridge-sim').textContent = d.sim;
+      document.getElementById('bridge-diff').textContent = d.diff;
+      document.getElementById('bridge-prin').textContent = d.prin;
+      document.getElementById('bridge-dist').textContent = d.dist;
+      document.getElementById('bridge-app').textContent = d.app;
+    }
+    function toggleMobileNav() {
+      const aside = document.getElementById('arthai-sidebar');
+      aside.classList.toggle('hidden'); aside.classList.toggle('fixed'); aside.classList.toggle('inset-y-0'); aside.classList.toggle('left-0'); aside.classList.toggle('z-40'); aside.classList.toggle('w-sidebar-w'); aside.classList.toggle('flex'); aside.classList.toggle('flex-col');
+    }
+  </script>
+
+
+</body></html>

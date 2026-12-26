@@ -1,0 +1,582 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Home / Dashboard — ArthAI STEM Visual Learning Studio</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#315FA8',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#264C8A',
+        'highlight': '#EAF0FA',
+        'on-highlight': '#1D3D72',
+        'sidebar': '#101C35',
+        'on-sidebar': '#F1F5F9',
+        'sidebar-muted': '#94A3B8',
+        'navy-surface': '#192945',
+        'on-navy-surface': '#F8FAFC',
+        'navy-border': '#2B3F63',
+        'surface': '#F5F6F8',
+        'on-surface': '#182337',
+        'on-surface-variant': '#5D677A',
+        'card': '#FFFFFF',
+        'on-card': '#182337',
+        'surface-muted': '#EDF0F5',
+        'border-subtle': '#E1E5EC',
+        'border-strong': '#C7D0DE',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-bg': '#DCFCE7',
+        'on-success-bg': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-bg': '#FEF3C7',
+        'on-warning-bg': '#78350F',
+        'error': '#B91C1C',
+        'on-error': '#FFFFFF',
+        'error-bg': '#FEE2E2',
+        'on-error-bg': '#7F1D1D',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '28px',
+        'sidebar-w': '248px',
+      },
+      fontFamily: {
+        'display': ['"Mona Sans"', 'sans-serif'],
+        'headline': ['"Mona Sans"', 'sans-serif'],
+        'title': ['"Mona Sans"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '15px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'tooltip-enter': '150ms',
+        'panel-slide': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'tooltip-enter': '0ms',
+        'panel-slide': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'tooltip-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'panel-slide': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'wght' 350; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col lg:flex-row bg-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Mobile / Tablet Header -->
+    <header class="lg:hidden flex items-center justify-between px-gutter-md py-gutter-sm bg-sidebar text-on-sidebar border-b border-navy-border sticky top-0 z-30">
+      <div class="flex items-center gap-gutter-sm">
+        <button type="button" onclick="toggleMobileNav()" aria-label="Open navigation menu" class="p-gutter-xs rounded hover:bg-navy-surface text-on-sidebar">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">menu</span>
+        </button>
+        <div class="flex items-center gap-gutter-sm">
+          <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+            <rect width="28" height="28" rx="6" fill="#315FA8"></rect>
+            <path d="M14 6L21 20H17.6L16.1 16.8H11.9L10.4 20H7L14 6ZM14 11.2L12.7 14.2H15.3L14 11.2Z" fill="#FFFFFF"></path>
+          </svg>
+          <span class="font-headline text-title-md text-on-sidebar">ArthAI</span>
+        </div>
+      </div>
+      <span class="w-8 h-8 rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center">AK</span>
+    </header>
+
+    <!-- Fixed Left Sidebar -->
+    <aside id="arthai-sidebar" class="hidden lg:flex lg:flex-col lg:w-sidebar-w lg:shrink-0 bg-sidebar text-on-sidebar border-r border-navy-border min-h-[1024px] justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-gutter-lg p-gutter-md">
+        <!-- Branding -->
+        <div class="flex items-center justify-between px-gutter-xs pt-gutter-xs">
+          <a href="../dashboard/Dashboard.html" class="flex items-center gap-gutter-sm">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <rect width="32" height="32" rx="8" fill="#315FA8"></rect>
+              <path d="M16 7L24 23H20.2L18.4 19.2H13.6L11.8 23H8L16 7ZM16 12.8L14.5 16.2H17.5L16 12.8Z" fill="#FFFFFF"></path>
+            </svg>
+            <div class="flex flex-col">
+              <span data-design-text-token="headline-md" class="font-headline text-headline-md text-on-sidebar leading-tight">ArthAI</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-sidebar-muted">STEM Learning Studio</span>
+            </div>
+          </a>
+          <div class="relative group">
+            <button type="button" aria-label="Collapse sidebar" class="p-gutter-xs rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_right</span>
+            </button>
+            <div role="tooltip" class="pointer-events-none opacity-0 group-hover:opacity-100 absolute left-full top-1/2 -translate-y-1/2 ml-2 px-gutter-sm py-gutter-xs rounded-sm bg-navy-surface text-on-navy-surface border border-navy-border font-body text-body-sm whitespace-nowrap z-40 transition-opacity duration-tooltip-enter">
+              Collapse sidebar
+            </div>
+          </div>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav aria-label="Primary Navigation" class="flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-muted uppercase px-gutter-sm pb-gutter-xs">Workspace</span>
+          <a href="../dashboard/Dashboard.html" aria-current="page" class="group relative flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded bg-navy-surface text-on-navy-surface border border-navy-border transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm bg-primary text-on-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[17px]" aria-hidden="true">dashboard</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Home / Dashboard</span>
+          </a>
+          <a href="../ai-tutor/AITutor.html" class="group relative flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">psychology</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">AI Tutor</span>
+          </a>
+          <a href="../visual-studio/VisualStudio.html" class="group relative flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">auto_stories</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Visual Studio</span>
+          </a>
+          <a href="../diagram-explorer/DiagramExplorer.html" class="group relative flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">account_tree</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Diagram Explorer</span>
+          </a>
+          <a href="../concept-bridge/ConceptBridge.html" class="group relative flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">hub</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Concept Bridge</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Secondary Navigation & Profile -->
+      <div class="flex flex-col gap-gutter-md p-gutter-md border-t border-navy-border">
+        <nav aria-label="Secondary Navigation" class="flex flex-col gap-gutter-xs">
+          <a href="../my-library/MyLibrary.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bookmarks</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">My Library</span>
+          </a>
+          <button type="button" onclick="openSettingsModal()" class="w-full flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change text-left">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Settings</span>
+          </button>
+        </nav>
+        <div class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded bg-navy-surface border border-navy-border">
+          <div class="w-8 h-8 rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center shrink-0">AK</div>
+          <div class="flex flex-col min-w-0">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-navy-surface">Aarav Kulkarni</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-sidebar-muted">B.Tech ECE · Sem 4</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 min-w-0 px-gutter-md md:px-page-margin py-gutter-lg flex flex-col gap-section">
+
+      <!-- Top Bar: Welcome & Controls -->
+      <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center gap-gutter-sm">
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Welcome back, Aarav</h1>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm bg-highlight text-on-highlight px-gutter-sm py-gutter-xs rounded-full">Semester 4 · Electronics &amp; CS</span>
+          </div>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">
+            Continue your visual study in Circuit Theory, 8086 Microprocessors, and Thermodynamics.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <div class="relative group">
+            <button type="button" aria-label="Notifications" class="relative inline-flex items-center justify-center w-9 h-9 rounded bg-card text-on-surface-variant border border-border-subtle hover:text-primary hover:bg-highlight transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[19px]" aria-hidden="true">notifications</span>
+              <span class="w-2 h-2 rounded-full bg-primary absolute top-2 right-2"></span>
+            </button>
+            <div role="tooltip" class="pointer-events-none opacity-0 group-hover:opacity-100 absolute right-0 top-full mt-2 px-gutter-sm py-gutter-xs rounded-sm bg-sidebar text-on-sidebar border border-navy-border font-body text-body-sm whitespace-nowrap z-30 transition-opacity duration-tooltip-enter">
+              Notifications — 2 new study reminders
+            </div>
+          </div>
+          <div class="relative group">
+            <button type="button" aria-label="Student profile" class="inline-flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded bg-card border border-border-subtle hover:border-border-strong transition-colors duration-state-change">
+              <span class="w-7 h-7 rounded-full bg-primary text-on-primary font-label text-label-sm flex items-center justify-center">AK</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Aarav K.</span>
+              <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">expand_more</span>
+            </button>
+            <div role="tooltip" class="pointer-events-none opacity-0 group-hover:opacity-100 absolute right-0 top-full mt-2 px-gutter-sm py-gutter-xs rounded-sm bg-sidebar text-on-sidebar border border-navy-border font-body text-body-sm whitespace-nowrap z-30 transition-opacity duration-tooltip-enter">
+              Account &amp; Academic Profile
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Flagship Hero: See the Diagram. Understand the Concept. -->
+      <section aria-labelledby="hero-title" class="bg-sidebar text-on-sidebar rounded-xl border border-navy-border p-gutter-lg md:p-gutter-xl">
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-xl items-stretch">
+
+          <!-- Left Column: Copy & Upload Area -->
+          <div class="xl:col-span-6 flex flex-col justify-between gap-gutter-lg">
+            <div class="flex flex-col gap-gutter-sm">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-muted uppercase">Flagship Diagram Analyzer</span>
+              <h2 id="hero-title" data-design-text-token="display-md" class="font-display text-display-md-mobile md:text-display-md text-on-navy-surface text-balance">
+                See the Diagram. Understand the Concept.
+              </h2>
+              <p data-design-text-token="body-lg" class="font-body text-body-lg text-sidebar-muted text-pretty max-w-prose">
+                Upload any complex STEM or engineering diagram and let AI explain its components, connections, spatial relationships, and working step by step.
+              </p>
+            </div>
+
+            <!-- Drag & Drop Upload Box -->
+            <div class="bg-navy-surface border border-dashed border-navy-border rounded-lg p-gutter-lg flex flex-col items-center text-center gap-gutter-md">
+              <div class="w-11 h-11 rounded-full bg-primary text-on-primary flex items-center justify-center">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">upload_file</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-on-navy-surface">Drag &amp; drop your circuit, schematic, or architecture diagram</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-sidebar-muted">Supported formats: PNG, JPG, SVG, PDF (Max 15 MB)</span>
+              </div>
+              <div class="flex flex-wrap items-center justify-center gap-gutter-sm">
+                <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-sidebar text-on-sidebar border border-navy-border hover:border-primary font-label text-label-md transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-[17px]" aria-hidden="true">folder_open</span>
+                  <span data-design-text-token="label-md">Browse Files</span>
+                </button>
+
+                <!-- Language Selector -->
+                <div class="inline-flex items-center rounded bg-sidebar border border-navy-border p-gutter-xs" role="group" aria-label="Explanation language">
+                  <button type="button" onclick="setLang(this, &#39;en&#39;)" class="lang-btn px-gutter-sm py-gutter-xs rounded-sm bg-primary text-on-primary font-label text-label-sm">English</button>
+                  <button type="button" onclick="setLang(this, &#39;mr&#39;)" class="lang-btn px-gutter-sm py-gutter-xs rounded-sm text-sidebar-muted hover:text-on-sidebar font-label text-label-sm">मराठी (Marathi)</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Primary CTA -->
+            <div class="flex flex-wrap items-center gap-gutter-md">
+              <a href="../diagram-explorer/DiagramExplorer.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">auto_awesome</span>
+                <span data-design-text-token="label-lg">Explain My Diagram</span>
+              </a>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-sidebar-muted">Sample loaded: RC Low-Pass Filter (1st Order)</span>
+            </div>
+          </div>
+
+          <!-- Right Column: Spatial Diagram Preview (RC Low-Pass Filter Circuit) -->
+          <div class="xl:col-span-6 bg-navy-surface border border-navy-border rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex items-center justify-between border-b border-navy-border pb-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-[18px] text-sidebar-muted" aria-hidden="true">electrical_services</span>
+                <span data-design-text-token="title-md" class="font-title text-title-md text-on-navy-surface">RC Low-Pass Filter Circuit</span>
+              </div>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm bg-sidebar text-on-sidebar px-gutter-sm py-gutter-xs rounded-sm border border-navy-border">fc = 159.15 Hz</span>
+            </div>
+
+            <!-- Technical SVG Schematic -->
+            <div class="bg-sidebar rounded border border-navy-border p-gutter-md flex items-center justify-center">
+              <svg viewBox="0 0 520 250" class="w-full h-auto" role="img" aria-label="RC Low-Pass Filter circuit schematic with input voltage, resistor R, capacitor C, and output voltage">
+                <defs>
+                  <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+                    <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#192945" stroke-width="1"></path>
+                  </pattern>
+                </defs>
+                <rect width="520" height="250" fill="url(#grid)" rx="6"></rect>
+
+                <!-- Wires -->
+                <path d="M 85 95 L 85 60 L 165 60" fill="none" stroke="#94A3B8" stroke-width="2.5"></path>
+                <path d="M 245 60 L 430 60" fill="none" stroke="#315FA8" stroke-width="2.5"></path>
+                <path d="M 330 60 L 330 118" fill="none" stroke="#315FA8" stroke-width="2.5"></path>
+                <path d="M 330 142 L 330 195 L 85 195 L 85 145" fill="none" stroke="#94A3B8" stroke-width="2.5"></path>
+                <path d="M 330 195 L 430 195" fill="none" stroke="#94A3B8" stroke-width="2.5"></path>
+
+                <!-- 1. Input Voltage Source (Vin) -->
+                <circle cx="85" cy="120" r="24" fill="#192945" stroke="#F1F5F9" stroke-width="2"></circle>
+                <path d="M 73 120 Q 79 109 85 120 T 97 120" fill="none" stroke="#F1F5F9" stroke-width="2"></path>
+                <text x="85" y="162" text-anchor="middle" fill="#F1F5F9" font-family="Source Code Pro, monospace" font-size="12" font-weight="600">Vin (AC)</text>
+                <circle cx="52" cy="96" r="10" fill="#315FA8"></circle>
+                <text x="52" y="100" text-anchor="middle" fill="#FFFFFF" font-family="Commissioner, sans-serif" font-size="11" font-weight="700">1</text>
+
+                <!-- 2. Resistor (R = 10 kOhm) -->
+                <path d="M 165 60 L 175 48 L 188 72 L 201 48 L 214 72 L 227 48 L 236 60 L 245 60" fill="none" stroke="#F1F5F9" stroke-width="2.5" stroke-linejoin="round"></path>
+                <text x="205" y="34" text-anchor="middle" fill="#F1F5F9" font-family="Source Code Pro, monospace" font-size="12" font-weight="600">R = 10 kΩ</text>
+                <circle cx="152" cy="34" r="10" fill="#315FA8"></circle>
+                <text x="152" y="38" text-anchor="middle" fill="#FFFFFF" font-family="Commissioner, sans-serif" font-size="11" font-weight="700">2</text>
+
+                <!-- Junction Node -->
+                <circle cx="330" cy="60" r="4.5" fill="#F1F5F9"></circle>
+
+                <!-- 3. Capacitor (C = 100 nF) -->
+                <line x1="308" y1="118" x2="352" y2="118" stroke="#F1F5F9" stroke-width="3"></line>
+                <line x1="308" y1="142" x2="352" y2="142" stroke="#F1F5F9" stroke-width="3"></line>
+                <text x="282" y="135" text-anchor="end" fill="#F1F5F9" font-family="Source Code Pro, monospace" font-size="12" font-weight="600">C = 100 nF</text>
+                <circle cx="290" cy="108" r="10" fill="#315FA8"></circle>
+                <text x="290" y="112" text-anchor="middle" fill="#FFFFFF" font-family="Commissioner, sans-serif" font-size="11" font-weight="700">3</text>
+
+                <!-- Ground Symbol -->
+                <line x1="330" y1="195" x2="330" y2="212" stroke="#94A3B8" stroke-width="2"></line>
+                <line x1="314" y1="212" x2="346" y2="212" stroke="#94A3B8" stroke-width="2"></line>
+                <line x1="320" y1="218" x2="340" y2="218" stroke="#94A3B8" stroke-width="2"></line>
+                <line x1="325" y1="224" x2="335" y2="224" stroke="#94A3B8" stroke-width="2"></line>
+                <text x="330" y="240" text-anchor="middle" fill="#94A3B8" font-family="Source Code Pro, monospace" font-size="11">GND</text>
+
+                <!-- 4. Output Voltage (Vout) -->
+                <circle cx="430" cy="60" r="4.5" fill="#101C35" stroke="#315FA8" stroke-width="2.5"></circle>
+                <circle cx="430" cy="195" r="4.5" fill="#101C35" stroke="#94A3B8" stroke-width="2.5"></circle>
+                <text x="450" y="64" fill="#F1F5F9" font-family="Source Code Pro, monospace" font-size="12" font-weight="600">+ Vout</text>
+                <text x="450" y="199" fill="#94A3B8" font-family="Source Code Pro, monospace" font-size="12">− Ref</text>
+                <circle cx="458" cy="36" r="10" fill="#315FA8"></circle>
+                <text x="458" y="40" text-anchor="middle" fill="#FFFFFF" font-family="Commissioner, sans-serif" font-size="11" font-weight="700">4</text>
+              </svg>
+            </div>
+
+            <!-- Numbered Explanation Annotations -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+              <div class="bg-sidebar border border-navy-border rounded p-gutter-sm flex items-start gap-gutter-sm">
+                <span class="w-5 h-5 rounded-full bg-primary text-on-primary font-label text-label-sm flex items-center justify-center shrink-0">1</span>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-sidebar-muted"><strong class="text-on-navy-surface">Vin:</strong> Supplies mixed-frequency AC signal into the network.</p>
+              </div>
+              <div class="bg-sidebar border border-navy-border rounded p-gutter-sm flex items-start gap-gutter-sm">
+                <span class="w-5 h-5 rounded-full bg-primary text-on-primary font-label text-label-sm flex items-center justify-center shrink-0">2</span>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-sidebar-muted text-balance"><strong class="text-on-navy-surface">Resistor R:</strong> Limits current and forms a divider with Xc.</p>
+              </div>
+              <div class="bg-sidebar border border-navy-border rounded p-gutter-sm flex items-start gap-gutter-sm">
+                <span class="w-5 h-5 rounded-full bg-primary text-on-primary font-label text-label-sm flex items-center justify-center shrink-0">3</span>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-sidebar-muted"><strong class="text-on-navy-surface">Capacitor C:</strong> Shunts high-frequency signals directly to ground.</p>
+              </div>
+              <div class="bg-sidebar border border-navy-border rounded p-gutter-sm flex items-start gap-gutter-sm">
+                <span class="w-5 h-5 rounded-full bg-primary text-on-primary font-label text-label-sm flex items-center justify-center shrink-0">4</span>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-sidebar-muted"><strong class="text-on-navy-surface">Vout:</strong> Passes frequencies below fc = 1/(2πRC) cleanly.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Explore More Learning Tools -->
+      <section aria-labelledby="tools-heading" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 id="tools-heading" data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Explore More Learning Tools</h2>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Specialized AI workspaces for deeper mastery</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch">
+          <a href="../concept-bridge/ConceptBridge.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-card text-on-card border border-border-subtle rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-primary transition-colors duration-state-change">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="w-10 h-10 rounded bg-highlight text-primary flex items-center justify-center">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">hub</span>
+              </div>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Concept Bridge</h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">
+                Map visual relationships between two STEM ideas across subjects—such as Neural Networks and the Human Brain.
+              </p>
+            </div>
+            <span class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-primary">
+              <span data-design-text-token="label-lg">Open Concept Bridge</span>
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+            </span>
+          </a>
+
+          <a href="../ai-tutor/AITutor.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-card text-on-card border border-border-subtle rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-primary transition-colors duration-state-change">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="w-10 h-10 rounded bg-highlight text-primary flex items-center justify-center">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">psychology</span>
+              </div>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Still Stuck? AI Tutor</h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">
+                Step-by-step Socratic guidance with equations, practical analogies, voice narration, and quick understanding checks.
+              </p>
+            </div>
+            <span class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-primary">
+              <span data-design-text-token="label-lg">Ask AI Tutor</span>
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+            </span>
+          </a>
+
+          <a href="../visual-studio/VisualStudio.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-card text-on-card border border-border-subtle rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-primary transition-colors duration-state-change">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="w-10 h-10 rounded bg-highlight text-primary flex items-center justify-center">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">monitoring</span>
+              </div>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Practice &amp; Progress</h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">
+                Generate structured visual lessons by difficulty level and track mastery across your active engineering courses.
+              </p>
+            </div>
+            <span class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-primary">
+              <span data-design-text-token="label-lg">Launch Visual Studio</span>
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+            </span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Continue Learning -->
+      <section aria-labelledby="continue-heading" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 id="continue-heading" data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Continue Learning</h2>
+          <a href="../my-library/MyLibrary.html" class="font-label text-label-lg text-primary hover:text-primary-hover">View all in My Library</a>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch">
+          <!-- Resource 1 -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-card text-on-card border border-border-subtle rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm bg-highlight text-on-highlight px-gutter-sm py-gutter-xs rounded-full">Basic Electrical Engineering</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">75%</span>
+              </div>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Kirchhoff&#39;s Voltage Law (KVL)</h3>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Last studied: Yesterday · 4 loop examples completed</p>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="w-full h-2 rounded-full bg-surface-muted overflow-hidden">
+                <div class="h-full bg-primary rounded-full" style="width: 75%;"></div>
+              </div>
+              <div class="flex items-center justify-between pt-gutter-xs">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Completion: 75%</span>
+                <a href="../diagram-explorer/DiagramExplorer.html" class="font-label text-label-md text-primary hover:text-primary-hover">Resume</a>
+              </div>
+            </div>
+          </article>
+
+          <!-- Resource 2 -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-card text-on-card border border-border-subtle rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm bg-highlight text-on-highlight px-gutter-sm py-gutter-xs rounded-full">Applied Thermodynamics</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">45%</span>
+              </div>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">First Law of Thermodynamics</h3>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Last studied: 3 days ago · Piston-cylinder P-V diagram</p>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="w-full h-2 rounded-full bg-surface-muted overflow-hidden">
+                <div class="h-full bg-primary rounded-full" style="width: 45%;"></div>
+              </div>
+              <div class="flex items-center justify-between pt-gutter-xs">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Completion: 45%</span>
+                <a href="../visual-studio/VisualStudio.html" class="font-label text-label-md text-primary hover:text-primary-hover">Resume</a>
+              </div>
+            </div>
+          </article>
+
+          <!-- Resource 3 -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-card text-on-card border border-border-subtle rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm bg-highlight text-on-highlight px-gutter-sm py-gutter-xs rounded-full">Digital Electronics</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">90%</span>
+              </div>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Logic Gates &amp; Boolean Algebra</h3>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Last studied: 4 hours ago · De Morgan&#39;s Laws quiz</p>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="w-full h-2 rounded-full bg-surface-muted overflow-hidden">
+                <div class="h-full bg-primary rounded-full" style="width: 90%;"></div>
+              </div>
+              <div class="flex items-center justify-between pt-gutter-xs">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Completion: 90%</span>
+                <a href="../ai-tutor/AITutor.html" class="font-label text-label-md text-primary hover:text-primary-hover">Resume</a>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Settings Dialog -->
+  <div id="settings-modal" hidden class="fixed inset-0 z-50 flex items-center justify-center bg-sidebar/60 p-gutter-md">
+    <div class="bg-card border border-border-subtle rounded-xl max-w-md w-full p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between border-b border-border-subtle pb-gutter-sm">
+        <h2 class="font-headline text-headline-md text-on-surface">Workspace Settings</h2>
+        <button type="button" onclick="closeSettingsModal()" aria-label="Close settings" class="p-gutter-xs rounded text-on-surface-variant hover:text-on-surface">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <div class="flex flex-col gap-gutter-sm">
+        <label class="flex items-center justify-between py-gutter-xs">
+          <span class="font-body text-body-md text-on-surface">Default Explanation Language</span>
+          <select class="rounded border border-border-subtle bg-card px-gutter-sm py-gutter-xs font-body text-body-sm text-on-surface">
+            <option>English</option>
+            <option>Marathi (मराठी)</option>
+          </select>
+        </label>
+        <label class="flex items-center justify-between py-gutter-xs">
+          <span class="font-body text-body-md text-on-surface">Show Technical Component IDs</span>
+          <input type="checkbox" checked class="rounded border-border-strong text-primary focus:ring-primary">
+        </label>
+      </div>
+      <div class="flex justify-end pt-gutter-sm border-t border-border-subtle">
+        <button type="button" onclick="closeSettingsModal()" class="px-gutter-md py-gutter-sm rounded bg-primary text-on-primary font-label text-label-lg">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function setLang(btn, lang) {
+      document.querySelectorAll('.lang-btn').forEach(b => {
+        b.classList.remove('bg-primary', 'text-on-primary');
+        b.classList.add('text-sidebar-muted');
+      });
+      btn.classList.add('bg-primary', 'text-on-primary');
+      btn.classList.remove('text-sidebar-muted');
+    }
+    function toggleMobileNav() {
+      const aside = document.getElementById('arthai-sidebar');
+      aside.classList.toggle('hidden');
+      aside.classList.toggle('fixed');
+      aside.classList.toggle('inset-y-0');
+      aside.classList.toggle('left-0');
+      aside.classList.toggle('z-40');
+      aside.classList.toggle('w-sidebar-w');
+      aside.classList.toggle('flex');
+      aside.classList.toggle('flex-col');
+    }
+    function openSettingsModal() { document.getElementById('settings-modal').hidden = false; }
+    function closeSettingsModal() { document.getElementById('settings-modal').hidden = true; }
+  </script>
+
+
+</body></html>

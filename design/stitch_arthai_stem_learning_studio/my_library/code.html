@@ -1,0 +1,440 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Library — ArthAI STEM Visual Learning Studio</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#315FA8',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#264C8A',
+        'highlight': '#EAF0FA',
+        'on-highlight': '#1D3D72',
+        'sidebar': '#101C35',
+        'on-sidebar': '#F1F5F9',
+        'sidebar-muted': '#94A3B8',
+        'navy-surface': '#192945',
+        'on-navy-surface': '#F8FAFC',
+        'navy-border': '#2B3F63',
+        'surface': '#F5F6F8',
+        'on-surface': '#182337',
+        'on-surface-variant': '#5D677A',
+        'card': '#FFFFFF',
+        'on-card': '#182337',
+        'surface-muted': '#EDF0F5',
+        'border-subtle': '#E1E5EC',
+        'border-strong': '#C7D0DE',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-bg': '#DCFCE7',
+        'on-success-bg': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-bg': '#FEF3C7',
+        'on-warning-bg': '#78350F',
+        'error': '#B91C1C',
+        'on-error': '#FFFFFF',
+        'error-bg': '#FEE2E2',
+        'on-error-bg': '#7F1D1D',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '28px',
+        'sidebar-w': '248px',
+      },
+      fontFamily: {
+        'display': ['"Mona Sans"', 'sans-serif'],
+        'headline': ['"Mona Sans"', 'sans-serif'],
+        'title': ['"Mona Sans"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '15px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'tooltip-enter': '150ms',
+        'panel-slide': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'tooltip-enter': '0ms',
+        'panel-slide': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'tooltip-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'panel-slide': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'wght' 350; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col lg:flex-row bg-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Mobile Header -->
+    <header class="lg:hidden flex items-center justify-between px-gutter-md py-gutter-sm bg-sidebar text-on-sidebar border-b border-navy-border sticky top-0 z-30">
+      <div class="flex items-center gap-gutter-sm">
+        <button type="button" onclick="toggleMobileNav()" aria-label="Open navigation menu" class="p-gutter-xs rounded hover:bg-navy-surface text-on-sidebar">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">menu</span>
+        </button>
+        <span class="font-headline text-title-md text-on-sidebar">ArthAI · My Library</span>
+      </div>
+      <span class="w-8 h-8 rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center">AK</span>
+    </header>
+
+    <!-- Fixed Left Sidebar -->
+    <aside id="arthai-sidebar" class="hidden lg:flex lg:flex-col lg:w-sidebar-w lg:shrink-0 bg-sidebar text-on-sidebar border-r border-navy-border min-h-[1024px] justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-gutter-lg p-gutter-md">
+        <div class="flex items-center justify-between px-gutter-xs pt-gutter-xs">
+          <a href="../dashboard/Dashboard.html" class="flex items-center gap-gutter-sm">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <rect width="32" height="32" rx="8" fill="#315FA8"></rect>
+              <path d="M16 7L24 23H20.2L18.4 19.2H13.6L11.8 23H8L16 7ZM16 12.8L14.5 16.2H17.5L16 12.8Z" fill="#FFFFFF"></path>
+            </svg>
+            <div class="flex flex-col">
+              <span data-design-text-token="headline-md" class="font-headline text-headline-md text-on-sidebar leading-tight">ArthAI</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-sidebar-muted">STEM Learning Studio</span>
+            </div>
+          </a>
+        </div>
+
+        <nav aria-label="Primary Navigation" class="flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-muted uppercase px-gutter-sm pb-gutter-xs">Workspace</span>
+          <a href="../dashboard/Dashboard.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Home / Dashboard</span>
+          </a>
+          <a href="../ai-tutor/AITutor.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">psychology</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">AI Tutor</span>
+          </a>
+          <a href="../visual-studio/VisualStudio.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">auto_stories</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Visual Studio</span>
+          </a>
+          <a href="../diagram-explorer/DiagramExplorer.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">account_tree</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Diagram Explorer</span>
+          </a>
+          <a href="../concept-bridge/ConceptBridge.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">hub</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Concept Bridge</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex flex-col gap-gutter-md p-gutter-md border-t border-navy-border">
+        <nav aria-label="Secondary Navigation" class="flex flex-col gap-gutter-xs">
+          <a href="../my-library/MyLibrary.html" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded bg-navy-surface text-on-navy-surface border border-navy-border transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bookmarks</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">My Library</span>
+          </a>
+          <a href="../dashboard/Dashboard.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Settings</span>
+          </a>
+        </nav>
+        <div class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded bg-navy-surface border border-navy-border">
+          <div class="w-8 h-8 rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center shrink-0">AK</div>
+          <div class="flex flex-col min-w-0">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-navy-surface">Aarav Kulkarni</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-sidebar-muted">B.Tech ECE · Sem 4</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 min-w-0 px-gutter-md md:px-page-margin py-gutter-lg flex flex-col gap-gutter-lg">
+
+      <!-- Top Header & Search/Filter Controls -->
+      <header class="flex flex-col gap-gutter-md">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md">
+          <div>
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">My Library</h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">Your saved diagrams, visual lessons, concept bridges, and study notes.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <div class="relative">
+              <span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true">search</span>
+              <input type="search" placeholder="Search resources..." class="rounded border border-border-subtle bg-card pl-9 pr-gutter-md py-gutter-xs font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-primary">
+            </div>
+            <select aria-label="Filter by subject" class="rounded border border-border-subtle bg-card px-gutter-sm py-gutter-xs font-label text-label-md text-on-surface">
+              <option>All Subjects</option>
+              <option>Microprocessors</option>
+              <option>Electrical Engineering</option>
+              <option>Thermodynamics</option>
+            </select>
+            <select aria-label="Sort resources" class="rounded border border-border-subtle bg-card px-gutter-sm py-gutter-xs font-label text-label-md text-on-surface">
+              <option>Recently Accessed</option>
+              <option>Date Saved</option>
+              <option>Alphabetical</option>
+            </select>
+            <div role="tablist" aria-label="View mode" class="inline-flex items-center p-gutter-xs rounded bg-surface-muted border border-border-subtle">
+              <button type="button" role="tab" aria-selected="true" aria-label="Grid view" class="px-gutter-sm py-gutter-xs rounded-sm bg-card text-on-surface border border-border-subtle">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">grid_view</span>
+              </button>
+              <button type="button" role="tab" aria-selected="false" aria-label="List view" class="px-gutter-sm py-gutter-xs rounded-sm text-on-surface-variant hover:text-on-surface">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">view_list</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Category Tabs -->
+        <div role="tablist" aria-label="Resource categories" class="flex flex-wrap items-center gap-gutter-xs border-b border-border-subtle pb-gutter-xs">
+          <button type="button" onclick="filterTab(this, &#39;all&#39;)" role="tab" aria-selected="true" class="lib-tab px-gutter-md py-gutter-sm rounded-sm bg-highlight text-on-highlight font-label text-label-lg">All Resources</button>
+          <button type="button" onclick="filterTab(this, &#39;lesson&#39;)" role="tab" aria-selected="false" class="lib-tab px-gutter-md py-gutter-sm rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-muted font-label text-label-lg">Lessons</button>
+          <button type="button" onclick="filterTab(this, &#39;diagram&#39;)" role="tab" aria-selected="false" class="lib-tab px-gutter-md py-gutter-sm rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-muted font-label text-label-lg">Diagrams</button>
+          <button type="button" onclick="filterTab(this, &#39;bridge&#39;)" role="tab" aria-selected="false" class="lib-tab px-gutter-md py-gutter-sm rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-muted font-label text-label-lg">Concept Bridges</button>
+          <button type="button" onclick="filterTab(this, &#39;notes&#39;)" role="tab" aria-selected="false" class="lib-tab px-gutter-md py-gutter-sm rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-muted font-label text-label-lg">Saved Notes</button>
+        </div>
+      </header>
+
+      <!-- Recently Accessed & Saved Resources Grid + Resource Preview State -->
+      <div id="library-content" class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-start">
+
+        <!-- Resource Cards Grid -->
+        <div class="xl:col-span-8 flex flex-col gap-gutter-lg">
+          <section class="flex flex-col gap-gutter-sm">
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Recently Accessed</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md items-stretch">
+
+              <!-- Card 1: 8086 Microprocessor Architecture -->
+              <article data-cat="diagram" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="lib-card bg-card border border-primary rounded-lg p-gutter-md flex flex-col justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-sm">
+                  <div class="bg-sidebar rounded p-gutter-sm flex items-center justify-center h-28 border border-navy-border">
+                    <svg viewBox="0 0 220 90" class="w-full h-full" aria-hidden="true">
+                      <rect x="10" y="12" width="90" height="66" rx="4" fill="#192945" stroke="#315FA8"></rect>
+                      <text x="55" y="48" text-anchor="middle" fill="#F1F5F9" font-family="Source Code Pro, monospace" font-size="11">BIU</text>
+                      <line x1="100" y1="45" x2="120" y2="45" stroke="#315FA8" stroke-width="2"></line>
+                      <rect x="120" y="12" width="90" height="66" rx="4" fill="#315FA8"></rect>
+                      <text x="165" y="48" text-anchor="middle" fill="#FFFFFF" font-family="Source Code Pro, monospace" font-size="11">EU / ALU</text>
+                    </svg>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm bg-highlight text-on-highlight px-gutter-sm py-gutter-xs rounded-full">Diagram</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Dec 24, 2026</span>
+                  </div>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">8086 Microprocessor Architecture</h3>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Computer Architecture</p>
+                </div>
+                <footer class="flex items-center justify-between pt-gutter-sm border-t border-border-subtle">
+                  <button type="button" onclick="previewResource(&#39;8086 Microprocessor Architecture&#39;, &#39;Computer Architecture&#39;, &#39;Diagram&#39;, &#39;Interactive 16-bit architecture with BIU, 6-byte prefetch queue, ALU, and segment registers.&#39;)" class="font-label text-label-md text-primary hover:text-primary-hover">Preview</button>
+                  <div class="flex items-center gap-gutter-xs">
+                    <a href="../diagram-explorer/DiagramExplorer.html" aria-label="Open in Explorer" class="w-8 h-8 rounded hover:bg-highlight text-on-surface-variant hover:text-primary flex items-center justify-center"><span class="material-symbols-outlined text-[17px]" aria-hidden="true">open_in_new</span></a>
+                    <button type="button" aria-label="Download" class="w-8 h-8 rounded hover:bg-highlight text-on-surface-variant hover:text-primary flex items-center justify-center"><span class="material-symbols-outlined text-[17px]" aria-hidden="true">download</span></button>
+                  </div>
+                </footer>
+              </article>
+
+              <!-- Card 2: Kirchhoff's Voltage Law -->
+              <article data-cat="lesson" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="lib-card bg-card border border-border-subtle rounded-lg p-gutter-md flex flex-col justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-sm">
+                  <div class="bg-sidebar rounded p-gutter-sm flex items-center justify-center h-28 border border-navy-border">
+                    <svg viewBox="0 0 220 90" class="w-full h-full" aria-hidden="true">
+                      <rect x="45" y="18" width="130" height="54" rx="4" fill="none" stroke="#94A3B8" stroke-width="2"></rect>
+                      <circle cx="45" cy="45" r="10" fill="#315FA8"></circle>
+                      <text x="110" y="50" text-anchor="middle" fill="#F1F5F9" font-family="Source Code Pro, monospace" font-size="11">ΣV_loop = 0</text>
+                    </svg>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm bg-highlight text-on-highlight px-gutter-sm py-gutter-xs rounded-full">Lesson</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Dec 23, 2026</span>
+                  </div>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Kirchhoff&#39;s Voltage Law</h3>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Basic Electrical Engineering</p>
+                </div>
+                <footer class="flex items-center justify-between pt-gutter-sm border-t border-border-subtle">
+                  <button type="button" onclick="previewResource(&#39;Kirchhoff\&#39;s Voltage Law&#39;, &#39;Basic Electrical Engineering&#39;, &#39;Lesson&#39;, &#39;Step-by-step mesh analysis showing sign conventions around closed DC &amp; AC loops.&#39;)" class="font-label text-label-md text-primary hover:text-primary-hover">Preview</button>
+                  <div class="flex items-center gap-gutter-xs">
+                    <a href="../visual-studio/VisualStudio.html" aria-label="Open Lesson" class="w-8 h-8 rounded hover:bg-highlight text-on-surface-variant hover:text-primary flex items-center justify-center"><span class="material-symbols-outlined text-[17px]" aria-hidden="true">open_in_new</span></a>
+                    <button type="button" aria-label="Download" class="w-8 h-8 rounded hover:bg-highlight text-on-surface-variant hover:text-primary flex items-center justify-center"><span class="material-symbols-outlined text-[17px]" aria-hidden="true">download</span></button>
+                  </div>
+                </footer>
+              </article>
+            </div>
+          </section>
+
+          <section class="flex flex-col gap-gutter-sm">
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Saved Resources</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch">
+
+              <!-- Card 3: Neural Networks vs Human Brain -->
+              <article data-cat="bridge" class="lib-card bg-card border border-border-subtle rounded-lg p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-gutter-xs">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm bg-highlight text-on-highlight px-gutter-sm py-gutter-xs rounded-full w-fit">Concept Bridge</span>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface mt-gutter-xs">Neural Networks vs Human Brain</h3>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">AI &amp; Neuroscience · Dec 21</p>
+                </div>
+                <div class="flex items-center justify-between pt-gutter-sm border-t border-border-subtle">
+                  <a href="../concept-bridge/ConceptBridge.html" class="font-label text-label-md text-primary">Open Bridge</a>
+                  <span class="material-symbols-outlined text-[17px] text-on-surface-variant" aria-hidden="true">hub</span>
+                </div>
+              </article>
+
+              <!-- Card 4: First Law of Thermodynamics -->
+              <article data-cat="lesson" class="lib-card bg-card border border-border-subtle rounded-lg p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-gutter-xs">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm bg-highlight text-on-highlight px-gutter-sm py-gutter-xs rounded-full w-fit">Lesson</span>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface mt-gutter-xs">First Law of Thermodynamics</h3>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Applied Thermodynamics · Dec 19</p>
+                </div>
+                <div class="flex items-center justify-between pt-gutter-sm border-t border-border-subtle">
+                  <a href="../visual-studio/VisualStudio.html" class="font-label text-label-md text-primary">Open Lesson</a>
+                  <span class="material-symbols-outlined text-[17px] text-on-surface-variant" aria-hidden="true">auto_stories</span>
+                </div>
+              </article>
+
+              <!-- Card 5: Logic Gates and Boolean Algebra -->
+              <article data-cat="diagram" class="lib-card bg-card border border-border-subtle rounded-lg p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-gutter-xs">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm bg-highlight text-on-highlight px-gutter-sm py-gutter-xs rounded-full w-fit">Diagram</span>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface mt-gutter-xs">Logic Gates and Boolean Algebra</h3>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Digital Electronics · Dec 18</p>
+                </div>
+                <div class="flex items-center justify-between pt-gutter-sm border-t border-border-subtle">
+                  <a href="../diagram-explorer/DiagramExplorer.html" class="font-label text-label-md text-primary">Open Diagram</a>
+                  <span class="material-symbols-outlined text-[17px] text-on-surface-variant" aria-hidden="true">account_tree</span>
+                </div>
+              </article>
+            </div>
+          </section>
+        </div>
+
+        <!-- Resource Preview Panel -->
+        <aside aria-label="Resource Preview" class="xl:col-span-4 bg-card border border-border-subtle rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between border-b border-border-subtle pb-gutter-sm">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary uppercase">Resource Preview</span>
+            <span id="prev-type" data-design-text-token="label-sm" class="font-label text-label-sm bg-highlight text-on-highlight px-gutter-sm py-gutter-xs rounded-full">Diagram</span>
+          </div>
+          <h3 id="prev-title" data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">8086 Microprocessor Architecture</h3>
+          <p id="prev-subject" data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Computer Architecture · Saved Dec 24, 2026</p>
+          <p id="prev-desc" data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">
+            Interactive 16-bit architecture with BIU, 6-byte prefetch queue, ALU, and segment registers.
+          </p>
+          <div class="bg-surface border border-border-subtle rounded p-gutter-md flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Key Takeaways Saved</span>
+            <ul class="list-disc list-inside font-body text-body-sm text-on-surface-variant">
+              <li>20-bit physical address = (Segment × 10H) + Offset</li>
+              <li>6-byte FIFO queue enables fetch/execute overlap</li>
+            </ul>
+          </div>
+          <div class="flex items-center gap-gutter-sm">
+            <a href="../diagram-explorer/DiagramExplorer.html" class="flex-1 text-center px-gutter-md py-gutter-sm rounded bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg">Open Full Workspace</a>
+            <button type="button" aria-label="Delete from library" class="w-10 h-10 rounded border border-border-subtle text-on-surface-variant hover:text-error hover:border-error flex items-center justify-center">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">delete</span>
+            </button>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Empty State (shown when Saved Notes tab has 0 items) -->
+      <section id="library-empty" hidden class="bg-card border border-dashed border-border-strong rounded-xl p-gutter-xl flex flex-col items-center text-center gap-gutter-md max-w-lg mx-auto my-gutter-lg">
+        <div class="w-12 h-12 rounded-full bg-highlight text-primary flex items-center justify-center">
+          <span class="material-symbols-outlined text-[24px]" aria-hidden="true">note_alt</span>
+        </div>
+        <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">No saved notes yet</h2>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">
+          Highlight any AI Tutor explanation or Diagram Explorer component to save personal study notes here.
+        </p>
+        <a href="../ai-tutor/AITutor.html" class="px-gutter-md py-gutter-sm rounded bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg">Ask AI Tutor</a>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    function previewResource(title, subject, type, desc) {
+      document.getElementById('prev-title').textContent = title;
+      document.getElementById('prev-subject').textContent = subject;
+      document.getElementById('prev-type').textContent = type;
+      document.getElementById('prev-desc').textContent = desc;
+    }
+    function filterTab(btn, cat) {
+      document.querySelectorAll('.lib-tab').forEach(t => {
+        t.classList.remove('bg-highlight', 'text-on-highlight');
+        t.classList.add('text-on-surface-variant');
+        t.setAttribute('aria-selected', 'false');
+      });
+      btn.classList.add('bg-highlight', 'text-on-highlight');
+      btn.classList.remove('text-on-surface-variant');
+      btn.setAttribute('aria-selected', 'true');
+
+      const content = document.getElementById('library-content');
+      const empty = document.getElementById('library-empty');
+      if (cat === 'notes') {
+        content.hidden = true;
+        empty.hidden = false;
+      } else {
+        content.hidden = false;
+        empty.hidden = true;
+        document.querySelectorAll('.lib-card').forEach(c => {
+          c.hidden = (cat !== 'all' && c.dataset.cat !== cat);
+        });
+      }
+    }
+    function toggleMobileNav() {
+      const aside = document.getElementById('arthai-sidebar');
+      aside.classList.toggle('hidden'); aside.classList.toggle('fixed'); aside.classList.toggle('inset-y-0'); aside.classList.toggle('left-0'); aside.classList.toggle('z-40'); aside.classList.toggle('w-sidebar-w'); aside.classList.toggle('flex'); aside.classList.toggle('flex-col');
+    }
+  </script>
+
+
+</body></html>

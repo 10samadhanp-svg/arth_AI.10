@@ -1,0 +1,620 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Doubt Insights — ArthAI STEM Visual Learning Studio</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#315FA8',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#264C8A',
+        'highlight': '#EAF0FA',
+        'on-highlight': '#1D3D72',
+        'sidebar': '#101C35',
+        'on-sidebar': '#F1F5F9',
+        'sidebar-muted': '#94A3B8',
+        'navy-surface': '#192945',
+        'on-navy-surface': '#F8FAFC',
+        'navy-border': '#2B3F63',
+        'surface': '#F5F6F8',
+        'on-surface': '#182337',
+        'on-surface-variant': '#5D677A',
+        'card': '#FFFFFF',
+        'on-card': '#182337',
+        'surface-muted': '#EDF0F5',
+        'border-subtle': '#E1E5EC',
+        'border-strong': '#C7D0DE',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-bg': '#DCFCE7',
+        'on-success-bg': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-bg': '#FEF3C7',
+        'on-warning-bg': '#78350F',
+        'error': '#B91C1C',
+        'on-error': '#FFFFFF',
+        'error-bg': '#FEE2E2',
+        'on-error-bg': '#7F1D1D',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '28px',
+        'sidebar-w': '248px',
+      },
+      fontFamily: {
+        'display': ['"Mona Sans"', 'sans-serif'],
+        'headline': ['"Mona Sans"', 'sans-serif'],
+        'title': ['"Mona Sans"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '15px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'tooltip-enter': '150ms',
+        'panel-slide': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'tooltip-enter': '0ms',
+        'panel-slide': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'tooltip-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'panel-slide': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'wght' 350; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col lg:flex-row bg-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Mobile / Tablet Header -->
+    <header class="lg:hidden flex items-center justify-between px-gutter-md py-gutter-sm bg-sidebar text-on-sidebar border-b border-navy-border sticky top-0 z-30">
+      <div class="flex items-center gap-gutter-sm">
+        <button type="button" onclick="toggleMobileNav()" aria-label="Open navigation menu" class="p-gutter-xs rounded hover:bg-navy-surface text-on-sidebar">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">menu</span>
+        </button>
+        <div class="flex items-center gap-gutter-sm">
+          <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+            <rect width="28" height="28" rx="6" fill="#315FA8"></rect>
+            <path d="M14 6L21 20H17.6L16.1 16.8H11.9L10.4 20H7L14 6ZM14 11.2L12.7 14.2H15.3L14 11.2Z" fill="#FFFFFF"></path>
+          </svg>
+          <span class="font-headline text-title-md text-on-sidebar">ArthAI</span>
+        </div>
+      </div>
+      <span class="w-8 h-8 rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center">AK</span>
+    </header>
+
+    <!-- Fixed Left Sidebar (Matching ArthAI Shell Verbatim) -->
+    <aside id="arthai-sidebar" class="hidden lg:flex lg:flex-col lg:w-sidebar-w lg:shrink-0 bg-sidebar text-on-sidebar border-r border-navy-border min-h-[1024px] justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-gutter-lg p-gutter-md">
+        <!-- Branding -->
+        <div class="flex items-center justify-between px-gutter-xs pt-gutter-xs">
+          <a href="../dashboard/Dashboard.html" class="flex items-center gap-gutter-sm">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <rect width="32" height="32" rx="8" fill="#315FA8"></rect>
+              <path d="M16 7L24 23H20.2L18.4 19.2H13.6L11.8 23H8L16 7ZM16 12.8L14.5 16.2H17.5L16 12.8Z" fill="#FFFFFF"></path>
+            </svg>
+            <div class="flex flex-col">
+              <span data-design-text-token="headline-md" class="font-headline text-headline-md text-on-sidebar leading-tight">ArthAI</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-sidebar-muted">STEM Learning Studio</span>
+            </div>
+          </a>
+          <div class="relative group">
+            <button type="button" aria-label="Collapse sidebar" class="p-gutter-xs rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_right</span>
+            </button>
+            <div role="tooltip" class="pointer-events-none opacity-0 group-hover:opacity-100 absolute left-full top-1/2 -translate-y-1/2 ml-2 px-gutter-sm py-gutter-xs rounded-sm bg-navy-surface text-on-navy-surface border border-navy-border font-body text-body-sm whitespace-nowrap z-40 transition-opacity duration-tooltip-enter">
+              Collapse sidebar
+            </div>
+          </div>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav aria-label="Primary Navigation" class="flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-muted uppercase px-gutter-sm pb-gutter-xs">Workspace</span>
+          <a href="../dashboard/Dashboard.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Home / Dashboard</span>
+          </a>
+          <a href="../ai-tutor/AITutor.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">psychology</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">AI Tutor</span>
+          </a>
+          <a href="../visual-studio/VisualStudio.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">auto_stories</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Visual Studio</span>
+          </a>
+          <a href="../diagram-explorer/DiagramExplorer.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">account_tree</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Diagram Explorer</span>
+          </a>
+          <a href="../concept-bridge/ConceptBridge.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">hub</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Concept Bridge</span>
+          </a>
+          <a href="../student-doubt-insights/StudentDoubtInsights.html" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded bg-navy-surface text-on-navy-surface border border-navy-border transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm bg-primary text-on-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[17px]" aria-hidden="true">insights</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Student Doubt Insights</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Secondary Navigation & Profile -->
+      <div class="flex flex-col gap-gutter-md p-gutter-md border-t border-navy-border">
+        <nav aria-label="Secondary Navigation" class="flex flex-col gap-gutter-xs">
+          <a href="../my-library/MyLibrary.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bookmarks</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">My Library</span>
+          </a>
+          <a href="../dashboard/Dashboard.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Settings</span>
+          </a>
+        </nav>
+        <div class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded bg-navy-surface border border-navy-border">
+          <div class="w-8 h-8 rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center shrink-0">AK</div>
+          <div class="flex flex-col min-w-0">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-navy-surface">Aarav Kulkarni</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-sidebar-muted">B.Tech ECE · Sem 4</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 min-w-0 px-gutter-md md:px-page-margin py-gutter-lg flex flex-col gap-gutter-lg">
+
+      <!-- Page Title and Description -->
+      <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Student Doubt Insights</h1>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm bg-highlight text-on-highlight px-gutter-sm py-gutter-xs rounded-full">Cohort Analytics · B.Tech ECE Sem 4</span>
+          </div>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">
+            Understand what students struggle with and identify topics that need more attention.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm shrink-0">
+          <select aria-label="Timeframe" class="rounded border border-border-subtle bg-card px-gutter-sm py-gutter-xs font-label text-label-md text-on-surface focus:border-primary focus:ring-primary">
+            <option selected>Last 14 Days</option>
+            <option>Last 30 Days</option>
+            <option>Current Semester</option>
+          </select>
+          <select aria-label="Subject filter" class="rounded border border-border-subtle bg-card px-gutter-sm py-gutter-xs font-label text-label-md text-on-surface focus:border-primary focus:ring-primary">
+            <option selected>All STEM Subjects</option>
+            <option>Electrical Engineering</option>
+            <option>Microprocessors</option>
+            <option>Thermodynamics</option>
+          </select>
+        </div>
+      </header>
+
+      <!-- 1. Total Collected Doubts + 2. Most Misunderstood Topics -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-stretch">
+
+        <!-- 1. Total Collected Doubts Analytics Card -->
+        <section aria-labelledby="total-doubts-heading" class="xl:col-span-6 bg-card border border-border-subtle rounded-xl p-gutter-lg flex flex-col justify-between gap-gutter-md">
+          <div class="flex items-center justify-between border-b border-border-subtle pb-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="w-8 h-8 rounded bg-highlight text-primary flex items-center justify-center">
+                <span class="material-symbols-outlined text-[19px]" aria-hidden="true">analytics</span>
+              </span>
+              <h2 id="total-doubts-heading" data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Total Collected Doubts</h2>
+            </div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm bg-success-bg text-on-success-bg px-gutter-sm py-gutter-xs rounded-full tabular-nums">+18% Activity</span>
+          </div>
+
+          <!-- Key Metrics Row -->
+          <div class="grid grid-cols-3 gap-gutter-md">
+            <div class="bg-surface border border-border-subtle rounded-lg p-gutter-md flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant uppercase">Total Doubts</span>
+              <span data-design-text-token="display-md" class="font-display text-headline-lg text-on-surface tabular-nums">248</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Across 5 core topics</span>
+            </div>
+            <div class="bg-surface border border-border-subtle rounded-lg p-gutter-md flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant uppercase">Unique Students</span>
+              <span data-design-text-token="display-md" class="font-display text-headline-lg text-on-surface tabular-nums">64</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">82% of enrolled cohort</span>
+            </div>
+            <div class="bg-surface border border-border-subtle rounded-lg p-gutter-md flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant uppercase">Avg / Student</span>
+              <span data-design-text-token="display-md" class="font-display text-headline-lg text-primary tabular-nums">3.9</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Peak: Tue &amp; Thu labs</span>
+            </div>
+          </div>
+
+          <!-- Doubt Activity Trend Chart (SVG) -->
+          <div class="bg-surface border border-border-subtle rounded-lg p-gutter-md flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Doubt Submissions Over Time (14-Day Trend)</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">Dec 12 – Dec 25</span>
+            </div>
+            <svg viewBox="0 0 480 125" class="w-full h-auto" role="img" aria-label="Line chart showing student doubt submissions rising from 12 to 34 over 14 days">
+              <!-- Horizontal Grid Lines -->
+              <line x1="36" y1="20" x2="465" y2="20" stroke="#E1E5EC" stroke-dasharray="3 3"></line>
+              <line x1="36" y1="55" x2="465" y2="55" stroke="#E1E5EC" stroke-dasharray="3 3"></line>
+              <line x1="36" y1="90" x2="465" y2="90" stroke="#E1E5EC"></line>
+              <!-- Y-Axis Labels -->
+              <text x="28" y="24" text-anchor="end" fill="#5D677A" font-family="Source Code Pro, monospace" font-size="10">40</text>
+              <text x="28" y="59" text-anchor="end" fill="#5D677A" font-family="Source Code Pro, monospace" font-size="10">20</text>
+              <text x="28" y="94" text-anchor="end" fill="#5D677A" font-family="Source Code Pro, monospace" font-size="10">0</text>
+              <!-- Area Fill -->
+              <polygon points="48,90 48,72 115,66 182,58 249,62 316,44 383,38 450,26 450,90" fill="#EAF0FA"></polygon>
+              <!-- Trend Line -->
+              <polyline points="48,72 115,66 182,58 249,62 316,44 383,38 450,26" fill="none" stroke="#315FA8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></polyline>
+              <!-- Data Points -->
+              <circle cx="48" cy="72" r="3.5" fill="#315FA8"></circle>
+              <circle cx="115" cy="66" r="3.5" fill="#315FA8"></circle>
+              <circle cx="182" cy="58" r="3.5" fill="#315FA8"></circle>
+              <circle cx="249" cy="62" r="3.5" fill="#315FA8"></circle>
+              <circle cx="316" cy="44" r="3.5" fill="#315FA8"></circle>
+              <circle cx="383" cy="38" r="3.5" fill="#315FA8"></circle>
+              <circle cx="450" cy="26" r="4.5" fill="#101C35" stroke="#315FA8" stroke-width="2"></circle>
+              <!-- X-Axis Labels -->
+              <text x="48" y="110" text-anchor="middle" fill="#5D677A" font-family="Commissioner, sans-serif" font-size="10">Dec 12</text>
+              <text x="182" y="110" text-anchor="middle" fill="#5D677A" font-family="Commissioner, sans-serif" font-size="10">Dec 16</text>
+              <text x="316" y="110" text-anchor="middle" fill="#5D677A" font-family="Commissioner, sans-serif" font-size="10">Dec 20</text>
+              <text x="450" y="110" text-anchor="middle" fill="#182337" font-family="Commissioner, sans-serif" font-size="10" font-weight="600">Dec 25 (34)</text>
+            </svg>
+          </div>
+        </section>
+
+        <!-- 2. Most Misunderstood Topics -->
+        <section aria-labelledby="misunderstood-heading" class="xl:col-span-6 bg-card border border-border-subtle rounded-xl p-gutter-lg flex flex-col justify-between gap-gutter-md">
+          <div class="flex items-center justify-between border-b border-border-subtle pb-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="w-8 h-8 rounded bg-highlight text-primary flex items-center justify-center">
+                <span class="material-symbols-outlined text-[19px]" aria-hidden="true">bar_chart</span>
+              </span>
+              <h2 id="misunderstood-heading" data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Most Misunderstood Topics</h2>
+            </div>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Ranked by doubt volume</span>
+          </div>
+
+          <div class="flex flex-col gap-gutter-md">
+            <!-- Rank 1 -->
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-gutter-sm">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm bg-sidebar text-on-sidebar w-6 h-6 rounded-sm flex items-center justify-center">1</span>
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Kirchhoff&#39;s Voltage Law</span>
+                </div>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">68 doubts (27%)</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-surface-muted overflow-hidden">
+                <div class="h-full bg-primary rounded-full" style="width: 100%;"></div>
+              </div>
+            </div>
+
+            <!-- Rank 2 -->
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-gutter-sm">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm bg-highlight text-on-highlight w-6 h-6 rounded-sm flex items-center justify-center">2</span>
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Electromagnetic Induction</span>
+                </div>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">54 doubts (22%)</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-surface-muted overflow-hidden">
+                <div class="h-full bg-primary rounded-full" style="width: 79%;"></div>
+              </div>
+            </div>
+
+            <!-- Rank 3 -->
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-gutter-sm">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm bg-highlight text-on-highlight w-6 h-6 rounded-sm flex items-center justify-center">3</span>
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Boolean Algebra</span>
+                </div>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">46 doubts (19%)</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-surface-muted overflow-hidden">
+                <div class="h-full bg-primary rounded-full" style="width: 68%;"></div>
+              </div>
+            </div>
+
+            <!-- Rank 4 -->
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-gutter-sm">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm bg-surface-muted text-on-surface w-6 h-6 rounded-sm flex items-center justify-center">4</span>
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Thermodynamics</span>
+                </div>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">42 doubts (17%)</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-surface-muted overflow-hidden">
+                <div class="h-full bg-primary rounded-full" style="width: 62%;"></div>
+              </div>
+            </div>
+
+            <!-- Rank 5 -->
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-gutter-sm">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm bg-surface-muted text-on-surface w-6 h-6 rounded-sm flex items-center justify-center">5</span>
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">8086 Microprocessor Architecture</span>
+                </div>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">38 doubts (15%)</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-surface-muted overflow-hidden">
+                <div class="h-full bg-primary rounded-full" style="width: 56%;"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- 3. Similar-Question Clusters -->
+      <section aria-labelledby="clusters-heading" class="flex flex-col gap-gutter-md">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-gutter-xs">
+          <div>
+            <h2 id="clusters-heading" data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Similar-Question Clusters</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">AI-grouped student questions revealing recurring conceptual bottlenecks.</p>
+          </div>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm bg-highlight text-on-highlight px-gutter-sm py-gutter-xs rounded-full w-fit">AI Semantic Grouping</span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-gutter-md items-stretch">
+
+          <!-- Primary Cluster: Kirchhoff's Voltage Law -->
+          <article class="bg-card border border-primary rounded-xl p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm bg-highlight text-on-highlight px-gutter-sm py-gutter-xs rounded-full">Cluster · Electrical Engg</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums">68 questions</span>
+              </div>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Kirchhoff&#39;s Voltage Law</h3>
+
+              <ul class="flex flex-col gap-gutter-xs">
+                <li class="bg-surface border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-body-sm text-on-surface">&#34;Why is the sum of voltages zero?&#34;</li>
+                <li class="bg-surface border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-body-sm text-on-surface">&#34;How do I identify voltage drops?&#34;</li>
+                <li class="bg-surface border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-body-sm text-on-surface">&#34;How do I apply KVL in a closed loop?&#34;</li>
+                <li class="bg-surface border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-body-sm text-on-surface">&#34;Why do we use the sign convention?&#34;</li>
+              </ul>
+
+              <ul id="extra-kvl" hidden class="flex flex-col gap-gutter-xs">
+                <li class="bg-highlight border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-body-sm text-on-highlight">&#34;What happens when two loops share a resistor?&#34;</li>
+                <li class="bg-highlight border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-body-sm text-on-highlight">&#34;Does loop direction change the final current?&#34;</li>
+              </ul>
+            </div>
+
+            <button type="button" onclick="toggleCluster(&#39;extra-kvl&#39;, this)" class="inline-flex items-center justify-between w-full pt-gutter-sm border-t border-border-subtle font-label text-label-md text-primary hover:text-primary-hover">
+              <span>Expand 2 more questions</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">expand_more</span>
+            </button>
+          </article>
+
+          <!-- Cluster 2: Electromagnetic Induction -->
+          <article class="bg-card border border-border-subtle rounded-xl p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm bg-highlight text-on-highlight px-gutter-sm py-gutter-xs rounded-full">Cluster · Physics</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">54 questions</span>
+              </div>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Electromagnetic Induction</h3>
+
+              <ul class="flex flex-col gap-gutter-xs">
+                <li class="bg-surface border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-body-sm text-on-surface">&#34;What does the minus sign in Faraday&#39;s Law mean?&#34;</li>
+                <li class="bg-surface border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-body-sm text-on-surface">&#34;Why is EMF zero for a stationary magnet?&#34;</li>
+                <li class="bg-surface border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-body-sm text-on-surface">&#34;How does Lenz&#39;s Law conserve energy?&#34;</li>
+                <li class="bg-surface border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-body-sm text-on-surface">&#34;How does coil angle θ affect magnetic flux?&#34;</li>
+              </ul>
+
+              <ul id="extra-emi" hidden class="flex flex-col gap-gutter-xs">
+                <li class="bg-highlight border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-body-sm text-on-highlight">&#34;Difference between self and mutual inductance?&#34;</li>
+              </ul>
+            </div>
+
+            <button type="button" onclick="toggleCluster(&#39;extra-emi&#39;, this)" class="inline-flex items-center justify-between w-full pt-gutter-sm border-t border-border-subtle font-label text-label-md text-primary hover:text-primary-hover">
+              <span>Expand 1 more question</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">expand_more</span>
+            </button>
+          </article>
+
+          <!-- Cluster 3: Boolean Algebra -->
+          <article class="bg-card border border-border-subtle rounded-xl p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm bg-highlight text-on-highlight px-gutter-sm py-gutter-xs rounded-full">Cluster · Digital Logic</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">46 questions</span>
+              </div>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Boolean Algebra &amp; Gates</h3>
+
+              <ul class="flex flex-col gap-gutter-xs">
+                <li class="bg-surface border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-body-sm text-on-surface">&#34;When do I apply De Morgan&#39;s first vs second law?&#34;</li>
+                <li class="bg-surface border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-body-sm text-on-surface">&#34;How do NAND gates build XOR?&#34;</li>
+                <li class="bg-surface border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-body-sm text-on-surface">&#34;Why does A + A&#39;B simplify to A + B?&#34;</li>
+                <li class="bg-surface border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-body-sm text-on-surface">&#34;How to map SOP expressions onto a K-Map?&#34;</li>
+              </ul>
+
+              <ul id="extra-bool" hidden class="flex flex-col gap-gutter-xs">
+                <li class="bg-highlight border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-body-sm text-on-highlight">&#34;When can I use don&#39;t-care (X) conditions?&#34;</li>
+              </ul>
+            </div>
+
+            <button type="button" onclick="toggleCluster(&#39;extra-bool&#39;, this)" class="inline-flex items-center justify-between w-full pt-gutter-sm border-t border-border-subtle font-label text-label-md text-primary hover:text-primary-hover">
+              <span>Expand 1 more question</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">expand_more</span>
+            </button>
+          </article>
+        </div>
+      </section>
+
+      <!-- 4. Suggested Topics for Revision -->
+      <section aria-labelledby="revision-heading" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 id="revision-heading" data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Suggested Topics for Revision</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Prioritized teaching actions based on doubt volume and question similarity.</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md items-stretch">
+          <!-- Recommendation 1 -->
+          <article class="bg-card border border-border-subtle rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Revise Kirchhoff&#39;s Voltage Law</h3>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm bg-highlight text-on-highlight px-gutter-sm py-gutter-xs rounded-full tabular-nums">68 doubts</span>
+              </div>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">
+                41% of submitted questions ask about passive sign conventions and tracing shared-branch loops.
+              </p>
+            </div>
+            <div class="flex items-center justify-between pt-gutter-sm border-t border-border-subtle">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Recommended: 15-min Loop Walkthrough</span>
+              <a href="../diagram-explorer/DiagramExplorer.html" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-primary text-on-primary hover:bg-primary-hover font-label text-label-md transition-colors">
+                <span>Launch Walkthrough</span>
+              </a>
+            </div>
+          </article>
+
+          <!-- Recommendation 2 -->
+          <article class="bg-card border border-border-subtle rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Explain Faraday&#39;s Law with diagrams</h3>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm bg-highlight text-on-highlight px-gutter-sm py-gutter-xs rounded-full tabular-nums">54 doubts</span>
+              </div>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">
+                Students struggle to visualize changing magnetic flux vectors and Lenz&#39;s Law opposing field direction.
+              </p>
+            </div>
+            <div class="flex items-center justify-between pt-gutter-sm border-t border-border-subtle">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Recommended: Visual Flux Lesson</span>
+              <a href="../visual-studio/VisualStudio.html" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-primary text-on-primary hover:bg-primary-hover font-label text-label-md transition-colors">
+                <span>Open Visual Studio</span>
+              </a>
+            </div>
+          </article>
+
+          <!-- Recommendation 3 -->
+          <article class="bg-card border border-border-subtle rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Revisit Boolean algebra simplification</h3>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm bg-highlight text-on-highlight px-gutter-sm py-gutter-xs rounded-full tabular-nums">46 doubts</span>
+              </div>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">
+                Frequent errors occur when applying De Morgan&#39;s theorem across multi-variable inverted terms.
+              </p>
+            </div>
+            <div class="flex items-center justify-between pt-gutter-sm border-t border-border-subtle">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Recommended: Guided K-Map Drill</span>
+              <a href="../ai-tutor/AITutor.html" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-border-subtle bg-surface hover:border-primary font-label text-label-md text-on-surface transition-colors">
+                <span>Assign Practice</span>
+              </a>
+            </div>
+          </article>
+
+          <!-- Recommendation 4 -->
+          <article class="bg-card border border-border-subtle rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Practise thermodynamic energy equations</h3>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm bg-highlight text-on-highlight px-gutter-sm py-gutter-xs rounded-full tabular-nums">42 doubts</span>
+              </div>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">
+                Students mix up sign conventions for work done by the system versus work done on the system.
+              </p>
+            </div>
+            <div class="flex items-center justify-between pt-gutter-sm border-t border-border-subtle">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Recommended: P-V Work Problem Set</span>
+              <a href="../concept-bridge/ConceptBridge.html" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-border-subtle bg-surface hover:border-primary font-label text-label-md text-on-surface transition-colors">
+                <span>Review Equations</span>
+              </a>
+            </div>
+          </article>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    function toggleCluster(id, btn) {
+      const el = document.getElementById(id);
+      const isHidden = el.hidden;
+      el.hidden = !isHidden;
+      const label = btn.querySelector('span');
+      const icon = btn.querySelector('.material-symbols-outlined');
+      if (isHidden) {
+        label.textContent = 'Hide extra questions';
+        icon.textContent = 'expand_less';
+      } else {
+        label.textContent = id === 'extra-kvl' ? 'Expand 2 more questions' : 'Expand 1 more question';
+        icon.textContent = 'expand_more';
+      }
+    }
+    function toggleMobileNav() {
+      const aside = document.getElementById('arthai-sidebar');
+      aside.classList.toggle('hidden'); aside.classList.toggle('fixed'); aside.classList.toggle('inset-y-0'); aside.classList.toggle('left-0'); aside.classList.toggle('z-40'); aside.classList.toggle('w-sidebar-w'); aside.classList.toggle('flex'); aside.classList.toggle('flex-col');
+    }
+  </script>
+
+
+</body></html>

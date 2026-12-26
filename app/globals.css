@@ -1,27 +1,73 @@
 @import "tailwindcss";
 @source not "../design";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* Brand & accent colors */
+  --color-primary: #315fa8;
+  --color-primary-hover: #264c8a;
+  --color-highlight: #eaf0fa;
+  --color-on-highlight: #1d3d72;
+
+  /* Navy surfaces */
+  --color-sidebar: #101c35;
+  --color-navy-surface: #192945;
+  --color-navy-border: #2b3f63;
+  --color-sidebar-muted: #94a3b8;
+  --color-on-sidebar: #f1f5f9;
+
+  /* Light surfaces & borders */
+  --color-surface: #f5f6f8;
+  --color-card: #ffffff;
+  --color-surface-muted: #edf0f5;
+  --color-border-subtle: #e1e5ec;
+  --color-border-strong: #c7d0de;
+
+  /* Text colors */
+  --color-ink: #182337;
+  --color-ink-muted: #5d677a;
+
+  /* Status colors */
+  --color-success: #15803d;
+  --color-success-bg: #dcfce7;
+  --color-warning: #b45309;
+  --color-warning-bg: #fef3c7;
+  --color-error: #b91c1c;
+  --color-error-bg: #fee2e2;
+
+  /* Typography */
+  --font-heading: var(--font-mona-sans), var(--font-noto-devanagari), var(--font-noto-gujarati), var(--font-noto-kannada), sans-serif;
+  --font-sans: var(--font-commissioner), var(--font-noto-devanagari), var(--font-noto-gujarati), var(--font-noto-kannada), sans-serif;
+  --font-mono: var(--font-source-code-pro), monospace;
+
+  /* Radius */
+  --radius-badge: 6px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+
+  /* Shadow */
+  --shadow-float: 0 2px 8px rgba(16, 28, 53, 0.06);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
 }

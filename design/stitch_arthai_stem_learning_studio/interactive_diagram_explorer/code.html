@@ -1,0 +1,538 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interactive Diagram Explorer — ArthAI STEM Visual Learning Studio</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#315FA8',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#264C8A',
+        'highlight': '#EAF0FA',
+        'on-highlight': '#1D3D72',
+        'sidebar': '#101C35',
+        'on-sidebar': '#F1F5F9',
+        'sidebar-muted': '#94A3B8',
+        'navy-surface': '#192945',
+        'on-navy-surface': '#F8FAFC',
+        'navy-border': '#2B3F63',
+        'surface': '#F5F6F8',
+        'on-surface': '#182337',
+        'on-surface-variant': '#5D677A',
+        'card': '#FFFFFF',
+        'on-card': '#182337',
+        'surface-muted': '#EDF0F5',
+        'border-subtle': '#E1E5EC',
+        'border-strong': '#C7D0DE',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-bg': '#DCFCE7',
+        'on-success-bg': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-bg': '#FEF3C7',
+        'on-warning-bg': '#78350F',
+        'error': '#B91C1C',
+        'on-error': '#FFFFFF',
+        'error-bg': '#FEE2E2',
+        'on-error-bg': '#7F1D1D',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '28px',
+        'sidebar-w': '248px',
+      },
+      fontFamily: {
+        'display': ['"Mona Sans"', 'sans-serif'],
+        'headline': ['"Mona Sans"', 'sans-serif'],
+        'title': ['"Mona Sans"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '15px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'tooltip-enter': '150ms',
+        'panel-slide': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'tooltip-enter': '0ms',
+        'panel-slide': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'tooltip-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'panel-slide': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'wght' 350; }
+    [hidden] { display: none !important; }
+    .diagram-node { cursor: pointer; transition: opacity 120ms ease-out; }
+    .diagram-node:hover { opacity: 0.92; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col lg:flex-row bg-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Mobile Header -->
+    <header class="lg:hidden flex items-center justify-between px-gutter-md py-gutter-sm bg-sidebar text-on-sidebar border-b border-navy-border sticky top-0 z-30">
+      <div class="flex items-center gap-gutter-sm">
+        <button type="button" onclick="toggleMobileNav()" aria-label="Open navigation menu" class="p-gutter-xs rounded hover:bg-navy-surface text-on-sidebar">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">menu</span>
+        </button>
+        <span class="font-headline text-title-md text-on-sidebar">ArthAI · Diagram Explorer</span>
+      </div>
+      <span class="w-8 h-8 rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center">AK</span>
+    </header>
+
+    <!-- Fixed Left Sidebar -->
+    <aside id="arthai-sidebar" class="hidden lg:flex lg:flex-col lg:w-sidebar-w lg:shrink-0 bg-sidebar text-on-sidebar border-r border-navy-border min-h-[1024px] justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-gutter-lg p-gutter-md">
+        <div class="flex items-center justify-between px-gutter-xs pt-gutter-xs">
+          <a href="../dashboard/Dashboard.html" class="flex items-center gap-gutter-sm">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <rect width="32" height="32" rx="8" fill="#315FA8"></rect>
+              <path d="M16 7L24 23H20.2L18.4 19.2H13.6L11.8 23H8L16 7ZM16 12.8L14.5 16.2H17.5L16 12.8Z" fill="#FFFFFF"></path>
+            </svg>
+            <div class="flex flex-col">
+              <span data-design-text-token="headline-md" class="font-headline text-headline-md text-on-sidebar leading-tight">ArthAI</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-sidebar-muted">STEM Learning Studio</span>
+            </div>
+          </a>
+        </div>
+
+        <nav aria-label="Primary Navigation" class="flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-muted uppercase px-gutter-sm pb-gutter-xs">Workspace</span>
+          <a href="../dashboard/Dashboard.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Home / Dashboard</span>
+          </a>
+          <a href="../ai-tutor/AITutor.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">psychology</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">AI Tutor</span>
+          </a>
+          <a href="../visual-studio/VisualStudio.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">auto_stories</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Visual Studio</span>
+          </a>
+          <a href="../diagram-explorer/DiagramExplorer.html" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded bg-navy-surface text-on-navy-surface border border-navy-border transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm bg-primary text-on-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[17px]" aria-hidden="true">account_tree</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Diagram Explorer</span>
+          </a>
+          <a href="../concept-bridge/ConceptBridge.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-sm flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">hub</span>
+            </span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Concept Bridge</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex flex-col gap-gutter-md p-gutter-md border-t border-navy-border">
+        <nav aria-label="Secondary Navigation" class="flex flex-col gap-gutter-xs">
+          <a href="../my-library/MyLibrary.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bookmarks</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">My Library</span>
+          </a>
+          <a href="../dashboard/Dashboard.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-navy-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Settings</span>
+          </a>
+        </nav>
+        <div class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded bg-navy-surface border border-navy-border">
+          <div class="w-8 h-8 rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center shrink-0">AK</div>
+          <div class="flex flex-col min-w-0">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-navy-surface">Aarav Kulkarni</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-sidebar-muted">B.Tech ECE · Sem 4</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 min-w-0 px-gutter-md md:px-page-margin py-gutter-lg flex flex-col gap-gutter-md">
+
+      <!-- Top Explorer Controls -->
+      <header class="bg-card border border-border-subtle rounded-lg p-gutter-md flex flex-col xl:flex-row xl:items-center xl:justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Interactive Diagram Explorer</h1>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Click any block to inspect its inputs, outputs, and internal bus connections.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <div class="relative">
+            <span class="material-symbols-outlined text-[17px] text-on-surface-variant absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true">search</span>
+            <input type="search" placeholder="Search nodes (e.g. ALU, IP)..." class="rounded border border-border-subtle bg-surface pl-8 pr-gutter-sm py-gutter-xs font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-primary">
+          </div>
+
+          <select aria-label="Select diagram topic" class="rounded border border-border-subtle bg-surface px-gutter-sm py-gutter-xs font-label text-label-md text-on-surface focus:border-primary focus:ring-primary">
+            <option selected>8086 Microprocessor Architecture</option>
+            <option>RC Low-Pass Filter Circuit</option>
+            <option>Carnot Thermodynamic Cycle</option>
+          </select>
+
+          <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-border-subtle bg-card hover:border-primary font-label text-label-md text-on-surface">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">upload_file</span>
+            <span>Upload Diagram</span>
+          </button>
+
+          <div class="relative group">
+            <button type="button" onclick="resetDiagram()" aria-label="Reset diagram" class="w-8 h-8 rounded border border-border-subtle bg-card text-on-surface-variant hover:text-primary hover:bg-highlight flex items-center justify-center">
+              <span class="material-symbols-outlined text-[17px]" aria-hidden="true">restart_alt</span>
+            </button>
+            <div role="tooltip" class="pointer-events-none opacity-0 group-hover:opacity-100 absolute right-0 top-full mt-1.5 px-gutter-sm py-gutter-xs rounded-sm bg-sidebar text-on-sidebar font-body text-body-sm whitespace-nowrap z-30">
+              Reset — Restore original view
+            </div>
+          </div>
+
+          <div class="relative group">
+            <button type="button" aria-label="Full-screen" class="w-8 h-8 rounded border border-border-subtle bg-card text-on-surface-variant hover:text-primary hover:bg-highlight flex items-center justify-center">
+              <span class="material-symbols-outlined text-[17px]" aria-hidden="true">fullscreen</span>
+            </button>
+            <div role="tooltip" class="pointer-events-none opacity-0 group-hover:opacity-100 absolute right-0 top-full mt-1.5 px-gutter-sm py-gutter-xs rounded-sm bg-sidebar text-on-sidebar font-body text-body-sm whitespace-nowrap z-30">
+              Expand — Open full-screen workspace
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Split: Interactive Canvas + Right Component Details -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-md items-stretch">
+
+        <!-- Interactive Diagram Canvas -->
+        <section aria-label="Interactive 8086 Architecture Canvas" class="xl:col-span-8 bg-sidebar rounded-xl border border-navy-border p-gutter-md relative flex flex-col justify-between gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-gutter-sm">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm bg-primary text-on-primary px-gutter-sm py-gutter-xs rounded-full">Active Selection: <span id="active-badge">ALU</span></span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-sidebar-muted">Highlighted paths show internal 16-bit data flow</span>
+            </div>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-sidebar-muted" id="zoom-readout">100%</span>
+          </div>
+
+          <!-- Interactive SVG Canvas -->
+          <div class="bg-navy-surface border border-navy-border rounded-lg p-gutter-sm overflow-hidden relative">
+            <svg id="explorer-svg" viewBox="0 0 760 440" class="w-full h-auto transition-transform duration-state-change" style="transform: scale(1); transform-origin: center center;">
+              <defs>
+                <pattern id="expGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+                  <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#1F3252" stroke-width="1"></path>
+                </pattern>
+              </defs>
+              <rect width="760" height="440" fill="url(#expGrid)" rx="6"></rect>
+
+              <!-- System Buses -->
+              <rect x="24" y="18" width="712" height="28" rx="4" fill="#101C35" stroke="#315FA8" stroke-width="1.5"></rect>
+              <text x="380" y="36" text-anchor="middle" fill="#F1F5F9" font-family="Source Code Pro, monospace" font-size="11" font-weight="600">EXTERNAL BUSES: ADDRESS (20-BIT) · DATA (16-BIT) · CONTROL</text>
+
+              <!-- BIU Block -->
+              <rect x="24" y="68" width="330" height="346" rx="8" fill="#101C35" stroke="#2B3F63" stroke-width="1.5"></rect>
+              <text x="40" y="92" fill="#94A3B8" font-family="Mona Sans, sans-serif" font-size="12" font-weight="700">BUS INTERFACE UNIT (BIU)</text>
+
+              <!-- Segment Registers Node -->
+              <g class="diagram-node" onclick="selectNode(&#39;seg&#39;)">
+                <rect x="40" y="108" width="144" height="114" rx="6" fill="#192945" stroke="#2B3F63" stroke-width="1.5"></rect>
+                <text x="112" y="128" text-anchor="middle" fill="#F1F5F9" font-family="Mona Sans, sans-serif" font-size="11" font-weight="600">Segment Registers</text>
+                <text x="60" y="152" fill="#94A3B8" font-family="Source Code Pro, monospace" font-size="11">CS · DS · SS · ES</text>
+                <text x="112" y="188" text-anchor="middle" fill="#94A3B8" font-family="Commissioner, sans-serif" font-size="10">16-bit Base Pointers</text>
+              </g>
+
+              <!-- Instruction Pointer Node -->
+              <g class="diagram-node" onclick="selectNode(&#39;ip&#39;)">
+                <rect x="40" y="236" width="144" height="58" rx="6" fill="#192945" stroke="#2B3F63" stroke-width="1.5"></rect>
+                <text x="112" y="261" text-anchor="middle" fill="#F1F5F9" font-family="Mona Sans, sans-serif" font-size="11" font-weight="600">Instruction Pointer</text>
+                <text x="112" y="280" text-anchor="middle" fill="#94A3B8" font-family="Source Code Pro, monospace" font-size="11">IP (16-bit Offset)</text>
+              </g>
+
+              <!-- Address Adder -->
+              <rect x="40" y="310" width="144" height="44" rx="6" fill="#192945" stroke="#2B3F63" stroke-width="1.5"></rect>
+              <text x="112" y="336" text-anchor="middle" fill="#F1F5F9" font-family="Source Code Pro, monospace" font-size="11">Σ 20-bit Adder</text>
+
+              <!-- Instruction Queue Node (with visible hover tooltip!) -->
+              <g class="diagram-node" onclick="selectNode(&#39;queue&#39;)">
+                <rect x="200" y="108" width="138" height="246" rx="6" fill="#192945" stroke="#315FA8" stroke-width="1.5"></rect>
+                <text x="269" y="130" text-anchor="middle" fill="#F1F5F9" font-family="Mona Sans, sans-serif" font-size="11" font-weight="600">Instruction Queue</text>
+                <rect x="216" y="148" width="106" height="26" rx="3" fill="#101C35" stroke="#2B3F63"></rect>
+                <text x="269" y="165" text-anchor="middle" fill="#F1F5F9" font-family="Source Code Pro, monospace" font-size="10">Byte 1 (Next)</text>
+                <rect x="216" y="182" width="106" height="26" rx="3" fill="#101C35" stroke="#2B3F63"></rect>
+                <text x="269" y="199" text-anchor="middle" fill="#94A3B8" font-family="Source Code Pro, monospace" font-size="10">Byte 2–6 (FIFO)</text>
+              </g>
+
+              <!-- Representative Hover Tooltip on Instruction Queue -->
+              <g transform="translate(178, 52)">
+                <rect width="194" height="42" rx="6" fill="#101C35" stroke="#315FA8" stroke-width="1.5"></rect>
+                <text x="10" y="18" fill="#F8FAFC" font-family="Commissioner, sans-serif" font-size="10.5" font-weight="600">6-Byte Instruction Queue</text>
+                <text x="10" y="33" fill="#94A3B8" font-family="Commissioner, sans-serif" font-size="9.5">Prefetches bytes while EU executes</text>
+              </g>
+
+              <!-- EU Block -->
+              <rect x="390" y="68" width="346" height="346" rx="8" fill="#101C35" stroke="#2B3F63" stroke-width="1.5"></rect>
+              <text x="406" y="92" fill="#94A3B8" font-family="Mona Sans, sans-serif" font-size="12" font-weight="700">EXECUTION UNIT (EU)</text>
+
+              <!-- Highlighted Internal Data Bus Connections to ALU -->
+              <path d="M 338 160 L 406 160" fill="none" stroke="#6690DD" stroke-width="3"></path>
+              <path d="M 480 182 L 480 218" fill="none" stroke="#6690DD" stroke-width="3"></path>
+              <path d="M 554 258 L 584 258" fill="none" stroke="#6690DD" stroke-width="3"></path>
+              <path d="M 480 298 L 480 326" fill="none" stroke="#6690DD" stroke-width="3"></path>
+
+              <!-- Control Unit Node -->
+              <g class="diagram-node" onclick="selectNode(&#39;cu&#39;)">
+                <rect x="406" y="108" width="148" height="74" rx="6" fill="#192945" stroke="#2B3F63" stroke-width="1.5"></rect>
+                <text x="480" y="140" text-anchor="middle" fill="#F1F5F9" font-family="Mona Sans, sans-serif" font-size="12" font-weight="600">Control Unit</text>
+                <text x="480" y="160" text-anchor="middle" fill="#94A3B8" font-family="Commissioner, sans-serif" font-size="10">Decodes &amp; generates timing</text>
+              </g>
+
+              <!-- SELECTED NODE: Arithmetic Logic Unit (ALU) -->
+              <g class="diagram-node" onclick="selectNode(&#39;alu&#39;)">
+                <rect x="406" y="218" width="148" height="80" rx="6" fill="#315FA8" stroke="#EAF0FA" stroke-width="2.5"></rect>
+                <text x="480" y="252" text-anchor="middle" fill="#FFFFFF" font-family="Mona Sans, sans-serif" font-size="13" font-weight="700">ALU (16-bit)</text>
+                <text x="480" y="272" text-anchor="middle" fill="#EAF0FA" font-family="Commissioner, sans-serif" font-size="10.5">Selected · Active</text>
+              </g>
+
+              <!-- Flag Register -->
+              <rect x="406" y="326" width="148" height="40" rx="6" fill="#192945" stroke="#6690DD" stroke-width="1.5"></rect>
+              <text x="480" y="350" text-anchor="middle" fill="#F1F5F9" font-family="Source Code Pro, monospace" font-size="11">Flag Register (16-bit)</text>
+
+              <!-- General Purpose Registers Node -->
+              <g class="diagram-node" onclick="selectNode(&#39;gpr&#39;)">
+                <rect x="584" y="108" width="136" height="258" rx="6" fill="#192945" stroke="#6690DD" stroke-width="1.5"></rect>
+                <text x="652" y="130" text-anchor="middle" fill="#F1F5F9" font-family="Mona Sans, sans-serif" font-size="11" font-weight="600">General Registers</text>
+                <text x="604" y="164" fill="#F1F5F9" font-family="Source Code Pro, monospace" font-size="11.5">AX (Accumulator)</text>
+                <text x="604" y="190" fill="#F1F5F9" font-family="Source Code Pro, monospace" font-size="11.5">BX (Base)</text>
+                <text x="604" y="216" fill="#F1F5F9" font-family="Source Code Pro, monospace" font-size="11.5">CX (Count)</text>
+                <text x="604" y="242" fill="#F1F5F9" font-family="Source Code Pro, monospace" font-size="11.5">DX (Data)</text>
+                <line x1="600" y1="262" x2="704" y2="262" stroke="#2B3F63"></line>
+                <text x="604" y="286" fill="#94A3B8" font-family="Source Code Pro, monospace" font-size="11">SP · BP · SI · DI</text>
+              </g>
+            </svg>
+
+            <!-- Compact Floating Toolbar -->
+            <div class="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-gutter-xs bg-sidebar border border-navy-border rounded-lg px-gutter-sm py-gutter-xs z-20">
+              <div class="relative group">
+                <button type="button" onclick="zoomDiagram(0.1)" aria-label="Zoom In" class="w-8 h-8 rounded flex items-center justify-center text-on-sidebar hover:bg-navy-surface">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">zoom_in</span>
+                </button>
+                <div role="tooltip" class="pointer-events-none opacity-0 group-hover:opacity-100 absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-gutter-sm py-gutter-xs rounded-sm bg-sidebar text-on-sidebar border border-navy-border font-body text-body-sm whitespace-nowrap">Zoom In — Increase magnification</div>
+              </div>
+              <div class="relative group">
+                <button type="button" onclick="zoomDiagram(-0.1)" aria-label="Zoom Out" class="w-8 h-8 rounded flex items-center justify-center text-on-sidebar hover:bg-navy-surface">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">zoom_out</span>
+                </button>
+                <div role="tooltip" class="pointer-events-none opacity-0 group-hover:opacity-100 absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-gutter-sm py-gutter-xs rounded-sm bg-sidebar text-on-sidebar border border-navy-border font-body text-body-sm whitespace-nowrap">Zoom Out — Decrease magnification</div>
+              </div>
+              <div class="relative group">
+                <button type="button" aria-label="Pan" class="w-8 h-8 rounded flex items-center justify-center text-on-sidebar hover:bg-navy-surface">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">pan_tool</span>
+                </button>
+                <div role="tooltip" class="pointer-events-none opacity-0 group-hover:opacity-100 absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-gutter-sm py-gutter-xs rounded-sm bg-sidebar text-on-sidebar border border-navy-border font-body text-body-sm whitespace-nowrap">Pan — Drag canvas</div>
+              </div>
+              <div class="relative group">
+                <button type="button" onclick="resetDiagram()" aria-label="Reset" class="w-8 h-8 rounded flex items-center justify-center text-on-sidebar hover:bg-navy-surface">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">restart_alt</span>
+                </button>
+                <div role="tooltip" class="pointer-events-none opacity-0 group-hover:opacity-100 absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-gutter-sm py-gutter-xs rounded-sm bg-sidebar text-on-sidebar border border-navy-border font-body text-body-sm whitespace-nowrap">Reset — Restore original view</div>
+              </div>
+              <div class="relative group">
+                <button type="button" onclick="resetDiagram()" aria-label="Fit to screen" class="w-8 h-8 rounded flex items-center justify-center text-on-sidebar hover:bg-navy-surface">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fit_screen</span>
+                </button>
+                <div role="tooltip" class="pointer-events-none opacity-0 group-hover:opacity-100 absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-gutter-sm py-gutter-xs rounded-sm bg-sidebar text-on-sidebar border border-navy-border font-body text-body-sm whitespace-nowrap">Fit to screen</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right Information Panel: Component Details -->
+        <aside aria-label="Component Details" class="xl:col-span-4 bg-card border border-border-subtle rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between border-b border-border-subtle pb-gutter-sm">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary uppercase whitespace-nowrap">Component Details</span>
+            <span id="detail-unit-tag" data-design-text-token="mono-sm" class="font-mono text-mono-sm bg-highlight text-on-highlight px-gutter-sm py-gutter-xs rounded-full">Execution Unit</span>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 id="detail-title" data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Arithmetic Logic Unit (ALU)</h2>
+            <p id="detail-desc" data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">
+              The 16-bit computational core of the 8086 Execution Unit responsible for all arithmetic, logical, and bit-shift operations.
+            </p>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Main Functions</h3>
+            <ul id="detail-funcs" class="list-disc list-inside font-body text-body-sm text-on-surface-variant flex flex-col gap-gutter-xs">
+              <li>16-bit &amp; 8-bit addition, subtraction, multiplication, and division</li>
+              <li>Bitwise AND, OR, XOR, NOT, and shift/rotate operations</li>
+              <li>Updates status flags (Carry, Zero, Sign, Overflow, Parity)</li>
+            </ul>
+          </div>
+
+          <div class="grid grid-cols-2 gap-gutter-sm">
+            <div class="bg-surface border border-border-subtle rounded p-gutter-sm">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Inputs</span>
+              <p id="detail-in" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface mt-gutter-xs">Temp Regs, Control Signals</p>
+            </div>
+            <div class="bg-surface border border-border-subtle rounded p-gutter-sm">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Outputs</span>
+              <p id="detail-out" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface mt-gutter-xs">16-bit Result, Flag Register</p>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Related Components</h3>
+            <div id="detail-related" class="flex flex-wrap gap-gutter-xs">
+              <button type="button" onclick="selectNode(&#39;cu&#39;)" class="px-gutter-sm py-gutter-xs rounded-full bg-surface border border-border-subtle hover:border-primary font-label text-label-sm text-on-surface">Control Unit</button>
+              <button type="button" onclick="selectNode(&#39;gpr&#39;)" class="px-gutter-sm py-gutter-xs rounded-full bg-surface border border-border-subtle hover:border-primary font-label text-label-sm text-on-surface">General Registers</button>
+              <button type="button" onclick="selectNode(&#39;queue&#39;)" class="px-gutter-sm py-gutter-xs rounded-full bg-surface border border-border-subtle hover:border-primary font-label text-label-sm text-on-surface">Instruction Queue</button>
+            </div>
+          </div>
+
+          <div class="bg-surface border border-border-subtle rounded p-gutter-md flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Working Explanation</span>
+            <p id="detail-work" data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">
+              When the Control Unit decodes an instruction like <code class="font-mono text-primary">ADD AX, BX</code>, operands are routed from internal registers into the ALU, summed in one cycle, and written back to AX while updating the Flag Register.
+            </p>
+          </div>
+
+          <div class="bg-highlight border border-border-subtle rounded p-gutter-md flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-highlight">Real-World Analogy</span>
+            <p id="detail-analogy" data-design-text-token="body-sm" class="font-body text-body-sm text-on-highlight">
+              Think of the ALU as the workshop&#39;s precision calculator: registers are the workbench trays holding numbers, and the ALU performs the exact math before returning the result.
+            </p>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    let currentScale = 1;
+    function zoomDiagram(delta) {
+      currentScale = Math.min(1.4, Math.max(0.7, +(currentScale + delta).toFixed(1)));
+      document.getElementById('explorer-svg').style.transform = `scale(${currentScale})`;
+      document.getElementById('zoom-readout').textContent = Math.round(currentScale * 100) + '%';
+    }
+    function resetDiagram() {
+      currentScale = 1;
+      document.getElementById('explorer-svg').style.transform = 'scale(1)';
+      document.getElementById('zoom-readout').textContent = '100%';
+      selectNode('alu');
+    }
+    const nodeData = {
+      alu: {
+        badge: 'ALU', unit: 'Execution Unit', title: 'Arithmetic Logic Unit (ALU)',
+        desc: 'The 16-bit computational core of the 8086 Execution Unit responsible for all arithmetic, logical, and bit-shift operations.',
+        funcs: ['16-bit & 8-bit addition, subtraction, multiplication, and division', 'Bitwise AND, OR, XOR, NOT, and shift/rotate operations', 'Updates status flags (Carry, Zero, Sign, Overflow, Parity)'],
+        in: 'Temp Regs, Control Signals', out: '16-bit Result, Flag Register',
+        work: 'When the Control Unit decodes an instruction like ADD AX, BX, operands are routed from internal registers into the ALU, summed, and written back to AX.',
+        analogy: 'Think of the ALU as the workshop precision calculator: registers are the workbench trays holding numbers, and the ALU performs the exact math.'
+      },
+      queue: {
+        badge: 'Instruction Queue', unit: 'Bus Interface Unit', title: '6-Byte Instruction Queue',
+        desc: 'A 6-byte FIFO prefetch buffer that stores upcoming instruction bytes fetched from memory while the EU executes the current instruction.',
+        funcs: ['Prefetches up to 6 bytes of instruction opcodes', 'Enables 2-stage instruction pipelining', 'Flushes automatically on JMP or CALL branches'],
+        in: '16-bit Data Bus', out: 'Control Unit Decoder',
+        work: 'Whenever at least 2 bytes in the queue are empty, the BIU fetches the next word from memory without waiting for the EU to finish.',
+        analogy: 'Like a chef reading the next three recipe steps onto a prep board while the current dish is simmering.'
+      },
+      cu: {
+        badge: 'Control Unit', unit: 'Execution Unit', title: 'Control Unit & Decoder',
+        desc: 'Decodes instructions pulled from the BIU queue and orchestrates internal timing and data routing across the Execution Unit.',
+        funcs: ['Translates opcodes into micro-operations', 'Coordinates ALU and register read/write cycles', 'Manages flag updates and conditional branching'],
+        in: 'Instruction Queue', out: 'EU Internal Control Lines',
+        work: 'Reads the next opcode byte from the queue, identifies addressing mode and operands, and triggers the ALU or register transfers.',
+        analogy: 'Acts as the orchestra conductor—it does not play an instrument itself, but tells every unit exactly when to act.'
+      },
+      gpr: {
+        badge: 'General Registers', unit: 'Execution Unit', title: 'General Purpose Registers (AX–DX)',
+        desc: 'Four 16-bit registers (AX, BX, CX, DX), each split into high and low 8-bit halves, plus pointer/index registers (SP, BP, SI, DI).',
+        funcs: ['AX: Primary accumulator for arithmetic & I/O', 'BX: Base register for memory offset addressing', 'CX: Loop counter; DX: Port addressing & 32-bit multiply/divide'],
+        in: 'Internal 16-bit Data Bus', out: 'ALU & Memory Operands',
+        work: 'Stores intermediate results close to the ALU so instructions execute without slow external RAM round-trips.',
+        analogy: 'A carpenter’s toolbelt—frequently used values stay right at hand instead of walking back to the warehouse.'
+      },
+      seg: {
+        badge: 'Segment Registers', unit: 'Bus Interface Unit', title: 'Segment Registers (CS, DS, SS, ES)',
+        desc: 'Four 16-bit base registers that divide the 1 MB memory space into 64 KB logical segments.',
+        funcs: ['CS: Code Segment base', 'DS: Data Segment base', 'SS & ES: Stack and Extra Segment bases'],
+        in: 'Internal Bus', out: '20-bit Address Adder',
+        work: 'Shifted left by 4 bits (× 10H) and added to a 16-bit offset to form a 20-bit physical address.',
+        analogy: 'Like chapter numbers in a book—the segment picks the chapter, and the offset picks the exact line.'
+      },
+      ip: {
+        badge: 'Instruction Pointer', unit: 'Bus Interface Unit', title: 'Instruction Pointer (IP)',
+        desc: 'A 16-bit register holding the offset address of the next instruction byte to be fetched within the Code Segment.',
+        funcs: ['Points to next instruction offset in CS', 'Auto-increments after each byte fetch', 'Updated on jumps, calls, and interrupts'],
+        in: 'BIU Fetch Logic', out: '20-bit Address Adder',
+        work: 'Combined with CS via (CS × 10H) + IP to locate the exact physical memory address of the next instruction.',
+        analogy: 'A moving bookmark that advances line by line through a program.'
+      }
+    };
+    function selectNode(key) {
+      const d = nodeData[key]; if (!d) return;
+      document.getElementById('active-badge').textContent = d.badge;
+      document.getElementById('detail-unit-tag').textContent = d.unit;
+      document.getElementById('detail-title').textContent = d.title;
+      document.getElementById('detail-desc').textContent = d.desc;
+      document.getElementById('detail-funcs').innerHTML = d.funcs.map(f => `<li>${f}</li>`).join('');
+      document.getElementById('detail-in').textContent = d.in;
+      document.getElementById('detail-out').textContent = d.out;
+      document.getElementById('detail-work').textContent = d.work;
+      document.getElementById('detail-analogy').textContent = d.analogy;
+    }
+    function toggleMobileNav() {
+      const aside = document.getElementById('arthai-sidebar');
+      aside.classList.toggle('hidden'); aside.classList.toggle('fixed'); aside.classList.toggle('inset-y-0'); aside.classList.toggle('left-0'); aside.classList.toggle('z-40'); aside.classList.toggle('w-sidebar-w'); aside.classList.toggle('flex'); aside.classList.toggle('flex-col');
+    }
+  </script>
+
+
+</body></html>

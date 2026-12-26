@@ -1,0 +1,257 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Teacher Login — ArthAI STEM Visual Learning Studio</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#315FA8',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#264C8A',
+        'highlight': '#EAF0FA',
+        'on-highlight': '#1D3D72',
+        'sidebar': '#101C35',
+        'on-sidebar': '#F1F5F9',
+        'sidebar-muted': '#94A3B8',
+        'navy-surface': '#192945',
+        'on-navy-surface': '#F8FAFC',
+        'navy-border': '#2B3F63',
+        'surface': '#F5F6F8',
+        'on-surface': '#182337',
+        'on-surface-variant': '#5D677A',
+        'card': '#FFFFFF',
+        'on-card': '#182337',
+        'surface-muted': '#EDF0F5',
+        'border-subtle': '#E1E5EC',
+        'border-strong': '#C7D0DE',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-bg': '#DCFCE7',
+        'on-success-bg': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-bg': '#FEF3C7',
+        'on-warning-bg': '#78350F',
+        'error': '#B91C1C',
+        'on-error': '#FFFFFF',
+        'error-bg': '#FEE2E2',
+        'on-error-bg': '#7F1D1D',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '28px',
+        'sidebar-w': '248px',
+      },
+      fontFamily: {
+        'display': ['"Mona Sans"', 'sans-serif'],
+        'headline': ['"Mona Sans"', 'sans-serif'],
+        'title': ['"Mona Sans"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '15px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'tooltip-enter': '150ms',
+        'panel-slide': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'tooltip-enter': '0ms',
+        'panel-slide': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'tooltip-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'panel-slide': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'wght' 350; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col bg-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-sidebar text-on-sidebar border-b border-navy-border px-gutter-lg py-gutter-md">
+      <div class="max-w-5xl mx-auto flex items-center justify-between">
+        <a href="../auth-role-selection/RoleSelection.html" class="inline-flex items-center gap-gutter-xs text-sidebar-muted hover:text-on-sidebar font-label text-label-md transition-colors">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+          <span>Back to Role Selection</span>
+        </a>
+        <div class="flex items-center gap-gutter-sm">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm bg-navy-surface text-on-navy-surface border border-navy-border px-gutter-sm py-gutter-xs rounded-full inline-flex items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">co_present</span>
+            Educator Portal
+          </span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Centered Teacher Login Card -->
+    <main class="flex-1 flex items-center justify-center px-gutter-md py-gutter-xl">
+      <div class="w-full max-w-md bg-card border border-border-subtle rounded-xl p-gutter-xl flex flex-col gap-gutter-lg">
+
+        <!-- Brand & Heading -->
+        <div class="flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-gutter-sm">
+              <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                <rect width="32" height="32" rx="8" fill="#101C35"></rect>
+                <path d="M16 7L24 23H20.2L18.4 19.2H13.6L11.8 23H8L16 7ZM16 12.8L14.5 16.2H17.5L16 12.8Z" fill="#FFFFFF"></path>
+              </svg>
+              <span data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">ArthAI Faculty</span>
+            </div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm bg-highlight text-on-highlight px-gutter-sm py-gutter-xs rounded-full whitespace-nowrap shrink-0">Teacher Account</span>
+          </div>
+          <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Teacher Sign In</h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">
+            Access your teaching insights and understand your students better.
+          </p>
+        </div>
+
+        <!-- Validation / Status Feedback Banner -->
+        <div id="teacher-login-alert" hidden role="alert" class="rounded border px-gutter-md py-gutter-sm font-body text-body-sm"></div>
+
+        <!-- Login Form -->
+        <form onsubmit="handleTeacherLogin(event)" novalidate class="flex flex-col gap-gutter-md">
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Registered email address <span class="text-error" aria-hidden="true">*</span></span>
+            <input id="tch-email" type="email" required value="prof.deshmukh@eng.edu" placeholder="faculty@institution.edu" class="w-full rounded border border-border-subtle bg-surface px-gutter-md py-gutter-sm font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">
+          </label>
+
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Password <span class="text-error" aria-hidden="true">*</span></span>
+            <div class="relative flex items-center">
+              <input id="tch-pass" type="password" required value="••••••••••••" placeholder="Enter your password" class="w-full rounded border border-border-subtle bg-surface pl-gutter-md pr-10 py-gutter-sm font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">
+              <button type="button" onclick="togglePassword(&#39;tch-pass&#39;, this)" aria-label="Show password" class="absolute right-2.5 text-on-surface-variant hover:text-primary p-gutter-xs">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>
+              </button>
+            </div>
+          </label>
+
+          <div class="flex items-center justify-between">
+            <label class="inline-flex items-center gap-gutter-xs cursor-pointer">
+              <input type="checkbox" checked class="rounded border-border-strong text-primary focus:ring-primary">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Remember me</span>
+            </label>
+            <a href="../auth-forgot-password/ForgotPassword.html" class="font-label text-label-md text-primary hover:text-primary-hover">Forgot password?</a>
+          </div>
+
+          <button type="submit" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">co_present</span>
+            <span id="tch-btn-text" data-design-text-token="label-lg">Sign in as Teacher</span>
+          </button>
+
+          <div class="relative flex items-center py-gutter-xs">
+            <div class="flex-grow border-t border-border-subtle"></div>
+            <span data-design-text-token="body-sm" class="px-gutter-sm font-body text-body-sm text-on-surface-variant">or</span>
+            <div class="flex-grow border-t border-border-subtle"></div>
+          </div>
+
+          <!-- Continue with Google Visual Option -->
+          <button type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-card text-on-surface border border-border-subtle hover:bg-surface font-label text-label-lg transition-colors">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"></path>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"></path>
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"></path>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"></path>
+            </svg>
+            <span>Continue with Google</span>
+          </button>
+        </form>
+
+        <!-- Footer Links -->
+        <div class="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-border-subtle text-center">
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">
+            Need an educator account? <a href="../auth-teacher-register/TeacherRegister.html" class="font-label text-label-md text-primary hover:text-primary-hover">Create a teacher account</a>
+          </p>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">
+            Signing in as a learner? <a href="../auth-student-login/StudentLogin.html" class="font-label text-label-md text-on-surface hover:text-primary">Switch to Student Login</a>
+          </p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function togglePassword(id, btn) {
+      const input = document.getElementById(id);
+      const icon = btn.querySelector('.material-symbols-outlined');
+      if (input.type === 'password') {
+        input.type = 'text';
+        icon.textContent = 'visibility_off';
+        btn.setAttribute('aria-label', 'Hide password');
+      } else {
+        input.type = 'password';
+        icon.textContent = 'visibility';
+        btn.setAttribute('aria-label', 'Show password');
+      }
+    }
+    function handleTeacherLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('tch-email').value.trim();
+      const pass = document.getElementById('tch-pass').value.trim();
+      const alertBox = document.getElementById('teacher-login-alert');
+      const btnText = document.getElementById('tch-btn-text');
+
+      if (!email || !pass) {
+        alertBox.hidden = false;
+        alertBox.className = 'rounded border border-error bg-error-bg text-on-error-bg px-gutter-md py-gutter-sm font-body text-body-sm';
+        alertBox.textContent = 'Please enter your registered faculty email and password.';
+        return;
+      }
+      btnText.textContent = 'Signing in...';
+      alertBox.hidden = false;
+      alertBox.className = 'rounded border border-success bg-success-bg text-on-success-bg px-gutter-md py-gutter-sm font-body text-body-sm';
+      alertBox.textContent = 'Prototype preview: Teacher role verified. Opening Student Doubt Insights...';
+      setTimeout(() => { btnText.textContent = 'Sign in as Teacher'; }, 900);
+    }
+  </script>
+
+
+</body></html>
