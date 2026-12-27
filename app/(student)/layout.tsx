@@ -3,8 +3,10 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout";
 import { LogoutButton } from "@/components/features/auth/logout-button";
 import { getCurrentStudentProfile } from "@/lib/supabase/profile";
+import { connection } from "next/server";
 
 async function StudentShell({ children }: { children: ReactNode }) {
+  await connection();
   const profile = await getCurrentStudentProfile();
   if (!profile) {
     redirect("/login/student");
