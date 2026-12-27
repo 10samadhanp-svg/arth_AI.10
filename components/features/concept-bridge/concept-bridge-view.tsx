@@ -1,55 +1,215 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { MessageSquare, Sparkles } from "lucide-react";
+import { AlertCircle, MessageSquare, Sparkles } from "lucide-react";
 import { Badge, Button, Card, Select, TextField } from "@/components/ui";
+import { CONCEPT_BRIDGE_ITEMS } from "@/lib/demo-data";
 import {
-  CONCEPT_BRIDGE_ITEMS,
-  STUDIO_LANGUAGES,
-  type ConceptBridgeItem,
-  type DemoLanguage,
-} from "@/lib/demo-data";
+  LANGUAGE_LABELS,
+  SUPPORTED_LANGUAGES,
+  type SupportedLanguage,
+} from "@/lib/ai/schemas";
 
-const TERM_POSITIONS = [
-  { x: 430, y: 42 },
-  { x: 430, y: 112 },
-  { x: 430, y: 182 },
-  { x: 430, y: 252 },
-];
+interface DocumentOption {
+  id: string;
+  title: string;
+  status: string;
+}
+
+interface TermItem {
+  term: string;
+  meaning: string;
+}
+
+interface ExplanationViewData {
+  concept: string;
+  language: SupportedLanguage;
+  original: string | null;
+  simpleEnglish: string;
+  localized: string;
+  terms: TermItem[];
+  analogy: string;
+  takeaway: string;
+  pageRefs: number[];
+  cached?: boolean;
+  isDemo?: boolean;
+}
+
+const LANGUAGE_SELECT_OPTIONS = SUPPORTED_LANGUAGES.map((code) => {
+  const meta = LANGUAGE_LABELS[code];
+  return {
+    value: code,
+    label: meta.beta ? `${meta.native} — Beta` : meta.native,
+  };
+});
+
+function getTermPositions(count: number): Array<{ x: number; y: number }> {
+  if (count <= 0) return [];
+  const totalHeight = 250;
+  const startY = 34;
+  if (count === 1) return [{ x: 420, y: 137 }];
+  const step = totalHeight / (count - 1);
+  return Array.from({ length: count }, (_, idx) => ({
+    x: 420,
+    y: Math.round(startY + idx * step - 20),
+  }));
+}
+
+const INITIAL_DEMO: ExplanationViewData = {
+  concept: CONCEPT_BRIDGE_ITEMS[0].concept,
+  language: "mr",
+  original: CONCEPT_BRIDGE_ITEMS[0].original,
+  simpleEnglish: CONCEPT_BRIDGE_ITEMS[0].simpleEnglish,
+  localized: CONCEPT_BRIDGE_ITEMS[0].marathi,
+  terms: CONCEPT_BRIDGE_ITEMS[0].terms,
+  analogy: CONCEPT_BRIDGE_ITEMS[0].analogy,
+  takeaway: CONCEPT_BRIDGE_ITEMS[0].takeaway,
+  pageRefs: [],
+  isDemo: true,
+};
 
 export function ConceptBridgeView() {
+  const [docs, setDocs] = useState<DocumentOption[]>([]);
+  const [documentId, setDocumentId] = useState<string>("");
   const [conceptInput, setConceptInput] = useState(
     CONCEPT_BRIDGE_ITEMS[0].concept
   );
-  const [language, setLanguage] = useState<DemoLanguage>("mr");
-  const [activeItem, setActiveItem] = useState<ConceptBridgeItem>(
-    CONCEPT_BRIDGE_ITEMS[0]
-  );
+  const [language, setLanguage] = useState<SupportedLanguage>("mr");
+  const [active, setActive] = useState<ExplanationViewData>(INITIAL_DEMO);
   const [selectedTermIndex, setSelectedTermIndex] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string>("");
 
-  const loadConcept = (raw: string) => {
-    const trimmed = raw.trim().toLowerCase();
-    const match =
-      CONCEPT_BRIDGE_ITEMS.find(
-        (item) =>
-          item.concept.toLowerCase().includes(trimmed) ||
-          item.id.includes(trimmed)
-      ) ?? CONCEPT_BRIDGE_ITEMS[0];
-    setActiveItem(match);
-    setConceptInput(match.concept);
-    setSelectedTermIndex(0);
+  useEffect(() => {
+    let mounted = true;
+    fetch("/api/documents")
+      .then(async (res) => {
+        if (!res.ok) return [];
+        const json = (await res.json()) as { documents?: DocumentOption[] };
+        return (json.documents ?? []).filter((d) => d.status === "ready");
+      })
+      .then((readyDocs) => {
+        if (mounted) setDocs(readyDocs);
+      })
+      .catch(() => {
+        // Keep picker at "No document" if offline or unavailable.
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const requestExplanation = async (
+    targetConcept: string,
+    targetLanguage: SupportedLanguage,
+    targetDocId: string
+  ) => {
+    const trimmed = targetConcept.trim();
+    if (trimmed.length < 2) {
+      setErrorMsg("Please enter a concept with at least 2 characters.");
+      setStatusMessage("Validation error: concept too short.");
+      return;
+    }
+
+    setLoading(true);
+    setErrorMsg(null);
+    setStatusMessage(
+      `Generating ${LANGUAGE_LABELS[targetLanguage].name} explanation for ${trimmed}...`
+    );
+
+    try {
+      const res = await fetch("/api/concept/explain", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          documentId: targetDocId || null,
+          concept: trimmed,
+          language: targetLanguage,
+          level: "simple",
+        }),
+      });
+
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: { code?: string; message?: string };
+        language?: SupportedLanguage;
+        original?: string | null;
+        simpleEnglish?: string;
+        localized?: string;
+        terms?: TermItem[];
+        analogy?: string;
+        takeaway?: string;
+        pageRefs?: number[];
+        cached?: boolean;
+      };
+
+      if (!res.ok) {
+        const msg =
+          json.error?.message ??
+          "Could not generate explanation. Please try again.";
+        setErrorMsg(msg);
+        setStatusMessage(`Error: ${msg}`);
+        return;
+      }
+
+      const resolvedLang = json.language ?? targetLanguage;
+      setActive({
+        concept: trimmed,
+        language: resolvedLang,
+        original: json.original ?? null,
+        simpleEnglish: json.simpleEnglish ?? "",
+        localized: json.localized ?? "",
+        terms: Array.isArray(json.terms) ? json.terms : [],
+        analogy: json.analogy ?? "",
+        takeaway: json.takeaway ?? "",
+        pageRefs: Array.isArray(json.pageRefs) ? json.pageRefs : [],
+        cached: Boolean(json.cached),
+        isDemo: false,
+      });
+      setSelectedTermIndex(0);
+      setStatusMessage(
+        json.cached
+          ? `Loaded saved ${LANGUAGE_LABELS[resolvedLang].name} explanation for ${trimmed}.`
+          : `Ready: ${LANGUAGE_LABELS[resolvedLang].name} explanation for ${trimmed}.`
+      );
+    } catch {
+      const msg = "Network error. Please check your connection and try again.";
+      setErrorMsg(msg);
+      setStatusMessage(`Error: ${msg}`);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    loadConcept(conceptInput);
+    void requestExplanation(conceptInput, language, documentId);
   };
 
-  const selectedTerm = activeItem.terms[selectedTermIndex] ?? activeItem.terms[0];
+  const langMeta = LANGUAGE_LABELS[active.language];
+  const selectedLangMeta = LANGUAGE_LABELS[language];
+  const termPositions = getTermPositions(active.terms.length);
+  const selectedTerm = active.terms[selectedTermIndex] ?? active.terms[0];
+
+  const documentOptions = [
+    { value: "", label: "No document (general concept)" },
+    ...docs.map((doc) => ({ value: doc.id, label: doc.title })),
+  ];
+
+  const shortCenterLabel =
+    active.concept.length > 20
+      ? `${active.concept.slice(0, 18)}…`
+      : active.concept;
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
+      {/* Screen reader status announcements */}
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {statusMessage}
+      </div>
+
       {/* Header card */}
       <Card className="flex flex-col gap-5 p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -58,11 +218,20 @@ export function ConceptBridgeView() {
               <h1 className="font-heading text-2xl font-semibold tracking-tight text-ink">
                 Connect Ideas. Discover Relationships.
               </h1>
-              <Badge variant="warning">Demo data</Badge>
+              {active.isDemo ? (
+                <Badge variant="warning">Demo data</Badge>
+              ) : active.cached ? (
+                <Badge variant="neutral">Cached</Badge>
+              ) : (
+                <Badge variant="success">Live AI</Badge>
+              )}
+              {selectedLangMeta.beta && (
+                <Badge variant="warning">Beta language</Badge>
+              )}
             </div>
             <p className="text-sm text-ink-muted">
               Break down any Computer Engineering textbook concept into simple
-              English, Marathi, key terms, and an analogy.
+              English, your chosen language, technical terms, and an analogy.
             </p>
           </div>
 
@@ -77,38 +246,66 @@ export function ConceptBridgeView() {
 
         <form
           onSubmit={handleSubmit}
-          className="grid gap-4 md:grid-cols-[minmax(0,1fr)_220px_auto] md:items-end"
+          className="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1.2fr)_220px_220px_auto] xl:items-end"
         >
           <TextField
             label="Textbook concept"
             value={conceptInput}
             onChange={(event) => setConceptInput(event.target.value)}
             placeholder="e.g. Arithmetic Logic Unit (ALU)"
+            maxLength={2000}
+            required
+          />
+          <Select
+            label="Document (optional)"
+            options={documentOptions}
+            value={documentId}
+            onChange={(event) => setDocumentId(event.target.value)}
           />
           <Select
             label="Explain in"
-            options={STUDIO_LANGUAGES}
+            options={LANGUAGE_SELECT_OPTIONS}
             value={language}
             onChange={(event) =>
-              setLanguage(event.target.value === "en" ? "en" : "mr")
+              setLanguage(event.target.value as SupportedLanguage)
             }
           />
-          <Button type="submit" variant="primary" className="px-5">
+          <Button
+            type="submit"
+            variant="primary"
+            loading={loading}
+            className="px-5"
+          >
             <Sparkles className="h-4 w-4" aria-hidden="true" />
-            <span>Explain Concept</span>
+            <span>{loading ? "Explaining..." : "Explain Concept"}</span>
           </Button>
         </form>
+
+        {errorMsg && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-control border border-error/30 bg-error-bg px-3.5 py-2.5 text-xs font-medium text-error"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-ink-muted">Suggested concepts:</span>
           {CONCEPT_BRIDGE_ITEMS.map((item) => {
-            const isActive = item.id === activeItem.id;
+            const isActive =
+              active.concept.toLowerCase() === item.concept.toLowerCase();
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => loadConcept(item.concept)}
-                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                disabled={loading}
+                onClick={() => {
+                  setConceptInput(item.concept);
+                  void requestExplanation(item.concept, language, documentId);
+                }}
+                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors duration-150 cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                   isActive
                     ? "border-primary bg-highlight text-on-highlight"
                     : "border-border-subtle bg-surface-muted text-ink hover:border-border-strong"
@@ -137,24 +334,27 @@ export function ConceptBridgeView() {
                 Click any technical term kept in English to inspect its meaning.
               </p>
             </div>
-            <Badge variant="navy">{activeItem.subject}</Badge>
+            <Badge variant="navy">
+              {active.terms.length} {active.terms.length === 1 ? "term" : "terms"}
+            </Badge>
           </div>
 
           <div className="flex min-h-[340px] items-center justify-center rounded-control border border-navy-border/60 bg-navy-surface/35 p-4">
             <svg
               viewBox="0 0 610 318"
               role="group"
-              aria-label={`Term map for ${activeItem.concept}`}
+              aria-label={`Term map for ${active.concept}`}
               className="h-auto w-full max-w-[610px] select-none"
             >
               {/* Connection lines */}
-              {activeItem.terms.map((termObj, index) => {
-                const pos = TERM_POSITIONS[index];
+              {active.terms.map((termObj, index) => {
+                const pos = termPositions[index];
+                if (!pos) return null;
                 const isSelected = index === selectedTermIndex;
                 return (
                   <path
-                    key={termObj.term}
-                    d={`M 230 159 C 310 159, 320 ${pos.y + 22}, ${pos.x - 10} ${pos.y + 22}`}
+                    key={`${termObj.term}-${index}`}
+                    d={`M 230 159 C 310 159, 320 ${pos.y + 20}, ${pos.x - 10} ${pos.y + 20}`}
                     fill="none"
                     stroke={isSelected ? "#60A5FA" : "#3B547E"}
                     strokeWidth={isSelected ? 2.5 : 1.5}
@@ -183,11 +383,7 @@ export function ConceptBridgeView() {
                 fontWeight="600"
                 fontFamily="var(--font-heading)"
               >
-                {activeItem.concept.length > 22
-                  ? activeItem.id === "alu"
-                    ? "ALU"
-                    : activeItem.concept
-                  : activeItem.concept}
+                {shortCenterLabel}
               </text>
               <text
                 x="127"
@@ -197,16 +393,21 @@ export function ConceptBridgeView() {
                 fontSize="11"
                 fontFamily="var(--font-mono)"
               >
-                {language === "mr" ? "Explain in: Marathi" : "Explain in: English"}
+                Explain in: {langMeta.name}
               </text>
 
               {/* Term nodes */}
-              {activeItem.terms.map((termObj, index) => {
-                const pos = TERM_POSITIONS[index];
+              {active.terms.map((termObj, index) => {
+                const pos = termPositions[index];
+                if (!pos) return null;
                 const isSelected = index === selectedTermIndex;
+                const displayTerm =
+                  termObj.term.length > 20
+                    ? `${termObj.term.slice(0, 18)}…`
+                    : termObj.term;
                 return (
                   <g
-                    key={termObj.term}
+                    key={`${termObj.term}-${index}`}
                     role="button"
                     tabIndex={0}
                     aria-pressed={isSelected}
@@ -223,23 +424,23 @@ export function ConceptBridgeView() {
                     <rect
                       x={pos.x - 10}
                       y={pos.y}
-                      width="174"
-                      height="44"
+                      width="180"
+                      height="40"
                       rx="8"
                       fill={isSelected ? "#1F3B68" : "#192945"}
                       stroke={isSelected ? "#60A5FA" : "#2B3F63"}
                       strokeWidth={isSelected ? 2 : 1.5}
                     />
                     <text
-                      x={pos.x + 77}
-                      y={pos.y + 27}
+                      x={pos.x + 80}
+                      y={pos.y + 25}
                       textAnchor="middle"
                       fill={isSelected ? "#FFFFFF" : "#CBD5E1"}
-                      fontSize="12.5"
+                      fontSize="12"
                       fontWeight="600"
                       fontFamily="var(--font-mono)"
                     >
-                      {termObj.term}
+                      {displayTerm}
                     </text>
                   </g>
                 );
@@ -260,25 +461,35 @@ export function ConceptBridgeView() {
         </section>
 
         {/* Right: exact 6 explanation cards */}
-        <Card className="flex flex-col gap-3.5 p-5" aria-live="polite">
+        <Card className="flex flex-col gap-3.5 p-5" aria-live="polite" aria-busy={loading}>
           <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-primary">
                 Six-Part Explanation
               </p>
               <h2 className="font-heading text-lg font-semibold text-ink">
-                {activeItem.concept}
+                {active.concept}
               </h2>
             </div>
-            <Badge variant="primary">
-              {language === "mr" ? "Marathi selected" : "English selected"}
-            </Badge>
+            <div className="flex items-center gap-1.5">
+              <Badge variant="primary">
+                {langMeta.beta ? `${langMeta.name} (Beta)` : langMeta.name}
+              </Badge>
+            </div>
           </div>
 
           <div className="rounded-control border border-border-subtle bg-surface p-3.5">
-            <h3 className="mb-1 text-xs font-semibold text-ink">Original</h3>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold text-ink">Original</h3>
+              {active.pageRefs.length > 0 && (
+                <span className="font-mono text-[10px] text-ink-muted">
+                  Pages: {active.pageRefs.join(", ")}
+                </span>
+              )}
+            </div>
             <p className="text-xs leading-relaxed text-ink-muted">
-              {activeItem.original}
+              {active.original ??
+                "Not found in the selected document (general explanation shown)."}
             </p>
           </div>
 
@@ -287,20 +498,19 @@ export function ConceptBridgeView() {
               Simple English
             </h3>
             <p className="text-xs leading-relaxed text-ink-muted">
-              {activeItem.simpleEnglish}
+              {active.simpleEnglish}
             </p>
           </div>
 
-          <div
-            className={`rounded-control border p-3.5 ${
-              language === "mr"
-                ? "border-primary/40 bg-highlight/60"
-                : "border-border-subtle bg-surface"
-            }`}
-          >
-            <h3 className="mb-1 text-xs font-semibold text-ink">Marathi</h3>
+          <div className="rounded-control border border-primary/40 bg-highlight/60 p-3.5">
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold text-ink">
+                {langMeta.name}
+              </h3>
+              {langMeta.beta && <Badge variant="warning">Beta</Badge>}
+            </div>
             <p className="text-xs leading-relaxed text-ink">
-              {activeItem.marathi}
+              {active.localized}
             </p>
           </div>
 
@@ -309,19 +519,25 @@ export function ConceptBridgeView() {
               Technical terms
             </h3>
             <ul className="space-y-1.5">
-              {activeItem.terms.map((item, idx) => (
+              {active.terms.map((item, idx) => (
                 <li
-                  key={item.term}
+                  key={`${item.term}-${idx}`}
                   className={`rounded-badge px-2 py-1 text-xs ${
                     idx === selectedTermIndex
                       ? "bg-highlight text-on-highlight"
                       : "text-ink-muted"
                   }`}
                 >
-                  <span className="font-mono font-semibold text-ink">
-                    {item.term}:
-                  </span>{" "}
-                  {item.meaning}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTermIndex(idx)}
+                    className="w-full text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                  >
+                    <span className="font-mono font-semibold text-ink">
+                      {item.term}:
+                    </span>{" "}
+                    {item.meaning}
+                  </button>
                 </li>
               ))}
             </ul>
@@ -330,7 +546,7 @@ export function ConceptBridgeView() {
           <div className="rounded-control border border-border-subtle bg-surface p-3.5">
             <h3 className="mb-1 text-xs font-semibold text-ink">Analogy</h3>
             <p className="text-xs leading-relaxed text-ink-muted">
-              {activeItem.analogy}
+              {active.analogy}
             </p>
           </div>
 
@@ -339,7 +555,7 @@ export function ConceptBridgeView() {
               Key takeaway
             </h3>
             <p className="text-xs font-medium leading-relaxed text-on-highlight">
-              {activeItem.takeaway}
+              {active.takeaway}
             </p>
           </div>
         </Card>

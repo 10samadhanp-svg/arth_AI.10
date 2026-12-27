@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { ApiError } from "./errors";
 
 export const VISION_PAGES_DAILY_LIMIT = 20;
+export const EXPLAIN_DAILY_LIMIT = 40;
 
 export interface QuotaCheckResult {
   used: number;
@@ -78,4 +79,54 @@ export async function consumeDailyQuota(params: {
     limit,
     remaining: Math.max(0, limit - nextCount),
   };
+}
+
+/**
+ * Increments daily AI usage via the database `bump_ai_usage` RPC when available,
+ * falling back to `consumeDailyQuota` on `ai_usage` if the RPC signature differs.
+ */
+export async function bumpDailyUsage(params: {
+  userId: string;
+  kind: string;
+  limit: number;
+}): Promise<void> {
+  const { userId, kind, limit } = params;
+  const admin = createAdminClient();
+
+  const { data, error } = await admin.rpc("bump_ai_usage", {
+    p_user_id: userId,
+    p_kind: kind,
+    p_limit: limit,
+  });
+
+  if (!error) {
+    if (data === false) {
+      throw new ApiError(
+        "AI_QUOTA",
+        "Today's AI limit is reached. Saved content still works.",
+        false
+      );
+    }
+    if (typeof data === "number" && data > limit) {
+      throw new ApiError(
+        "AI_QUOTA",
+        "Today's AI limit is reached. Saved content still works.",
+        false
+      );
+    }
+    return;
+  }
+
+  // Fallback when RPC is absent or has a different parameter signature.
+  const maybeCode = (error as { code?: string }).code;
+  if (maybeCode === "PGRST202" || maybeCode === "42883") {
+    await consumeDailyQuota({ userId, kind, amount: 1, limit });
+    return;
+  }
+
+  throw new ApiError(
+    "SERVER",
+    "Could not check today's AI usage limit.",
+    false
+  );
 }
