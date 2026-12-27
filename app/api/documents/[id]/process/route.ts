@@ -37,12 +37,12 @@ interface RouteContext {
 
 export async function POST(request: Request, context: RouteContext) {
   try {
+    const { supabase, user } = await requireUser();
     const { id } = await context.params;
     if (!uuidSchema.safeParse(id).success) {
       throw new ApiError("NOT_FOUND", "Document not found.", false);
     }
 
-    const { supabase, user } = await requireUser();
     const body = await parseJson(request, processBodySchema);
 
     const { data: doc, error: docError } = await supabase

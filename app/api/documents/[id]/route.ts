@@ -12,12 +12,11 @@ interface RouteContext {
 
 export async function GET(_request: Request, context: RouteContext) {
   try {
+    const { supabase, user } = await requireUser();
     const { id } = await context.params;
     if (!uuidSchema.safeParse(id).success) {
       throw new ApiError("NOT_FOUND", "Document not found.", false);
     }
-
-    const { supabase, user } = await requireUser();
 
     const { data: doc, error: docError } = await supabase
       .from("documents")
@@ -104,12 +103,11 @@ export async function GET(_request: Request, context: RouteContext) {
 
 export async function DELETE(_request: Request, context: RouteContext) {
   try {
+    const { supabase, user } = await requireUser();
     const { id } = await context.params;
     if (!uuidSchema.safeParse(id).success) {
       throw new ApiError("NOT_FOUND", "Document not found.", false);
     }
-
-    const { supabase, user } = await requireUser();
 
     const { data: doc } = await supabase
       .from("documents")
