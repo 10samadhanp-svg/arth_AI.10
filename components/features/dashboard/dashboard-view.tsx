@@ -1,12 +1,15 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type DragEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  AlertCircle,
   ArrowRight,
   BookOpen,
   FileUp,
   Network,
+  RotateCcw,
   Sparkles,
   Upload,
 } from "lucide-react";
@@ -18,15 +21,86 @@ import {
   DASHBOARD_CPU_CALLOUTS,
   type DemoLanguage,
 } from "@/lib/demo-data";
+import {
+  uploadAndProcessDocument,
+  validateUploadFile,
+  type ProcessProgress,
+} from "@/lib/documents/process-client";
 
 export interface DashboardViewProps {
   firstName?: string;
 }
 
 export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
+  const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [dragging, setDragging] = useState(false);
   const [language, setLanguage] = useState<DemoLanguage>("en");
+  const [progress, setProgress] = useState<ProcessProgress | null>(null);
+  const [processing, setProcessing] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<{ code: string; message: string } | null>(null);
+
+  const handleFileChosen = async (file: File | undefined) => {
+    setErrorMsg(null);
+    setProgress(null);
+    if (!file) {
+      setSelectedFile(null);
+      return;
+    }
+
+    try {
+      await validateUploadFile(file);
+      setSelectedFile(file);
+    } catch (err) {
+      setSelectedFile(null);
+      const code =
+        err instanceof Error && "code" in err
+          ? String((err as { code?: string }).code ?? "VALIDATION")
+          : "VALIDATION";
+      const message =
+        err instanceof Error ? err.message : "Could not read selected file.";
+      setErrorMsg({ code, message });
+    }
+  };
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setDragging(false);
+    const file = event.dataTransfer.files?.[0];
+    void handleFileChosen(file);
+  };
+
+  const handleUploadAndOpen = async () => {
+    if (!selectedFile) {
+      router.push("/explorer");
+      return;
+    }
+
+    setErrorMsg(null);
+    setProcessing(true);
+    try {
+      const result = await uploadAndProcessDocument({
+        file: selectedFile,
+        subject: "Computer Organization and Architecture",
+        onProgress: setProgress,
+      });
+      router.push(`/studio/${result.documentId}`);
+      router.refresh();
+    } catch (err) {
+      const code =
+        err instanceof Error && "code" in err
+          ? String((err as { code?: string }).code ?? "SERVER")
+          : "SERVER";
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Upload failed. Please try again.";
+      setErrorMsg({ code, message });
+      setProcessing(false);
+      setProgress(null);
+    }
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
@@ -54,12 +128,24 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
               Understand the Concept.
             </h2>
             <p className="max-w-md text-sm leading-relaxed text-sidebar-muted">
-              Explore a Computer Engineering diagram and inspect each block,
-              data flow path, and explanation in your preferred language.
+              Upload a PDF, JPG, or PNG diagram to extract pages and text, or
+              explore the built-in Computer Engineering CPU sample.
             </p>
 
-            {/* Upload dropzone preview */}
-            <div className="mt-1 flex flex-col items-center gap-3 rounded-card border border-dashed border-navy-border bg-navy-surface/60 px-5 py-6 text-center">
+            {/* Upload dropzone */}
+            <div
+              onDragOver={(event) => {
+                event.preventDefault();
+                if (!processing) setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={handleDrop}
+              className={`mt-1 flex flex-col items-center gap-3 rounded-card border border-dashed px-5 py-6 text-center transition-colors duration-150 ${
+                dragging
+                  ? "border-primary bg-navy-surface"
+                  : "border-navy-border bg-navy-surface/60"
+              }`}
+            >
               <span
                 className="flex h-11 w-11 items-center justify-center rounded-control bg-primary text-white"
                 aria-hidden="true"
@@ -68,12 +154,12 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
               </span>
               <div className="flex flex-col gap-1">
                 <p className="text-sm font-medium text-on-sidebar">
-                  {selectedFileName
-                    ? `Selected: ${selectedFileName}`
-                    : "Choose a CPU or architecture diagram (PNG, JPG, PDF)"}
+                  {selectedFile
+                    ? `Selected: ${selectedFile.name}`
+                    : "Drag & drop your PDF, JPG, or PNG diagram"}
                 </p>
                 <p className="text-xs text-sidebar-muted">
-                  Local preview only in Stage 2B · Uploads connect in Stage 4
+                  PDF, JPG, PNG · Max 15 MB · First 20 PDF pages processed
                 </p>
               </div>
 
@@ -82,14 +168,17 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
                   ref={fileInputRef}
                   type="file"
                   accept=".pdf,.png,.jpg,.jpeg"
+                  disabled={processing}
                   className="hidden"
                   onChange={(event) => {
                     const file = event.target.files?.[0];
-                    setSelectedFileName(file ? file.name : null);
+                    void handleFileChosen(file);
+                    event.target.value = "";
                   }}
                 />
                 <Button
                   variant="outline"
+                  disabled={processing}
                   className="h-9 border-navy-border bg-navy-surface px-3.5 text-xs text-on-sidebar hover:border-sidebar-muted hover:bg-navy-surface/80"
                   onClick={() => fileInputRef.current?.click()}
                 >
@@ -105,6 +194,7 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
                   <button
                     type="button"
                     aria-pressed={language === "en"}
+                    disabled={processing}
                     onClick={() => setLanguage("en")}
                     className={`rounded-badge px-2.5 py-1 text-xs font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary ${
                       language === "en"
@@ -117,6 +207,7 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
                   <button
                     type="button"
                     aria-pressed={language === "mr"}
+                    disabled={processing}
                     onClick={() => setLanguage("mr")}
                     className={`rounded-badge px-2.5 py-1 text-xs font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary ${
                       language === "mr"
@@ -128,20 +219,74 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
                   </button>
                 </div>
               </div>
+
+              {processing && progress && (
+                <div className="mt-2 w-full max-w-sm text-left">
+                  <ProgressBar
+                    label={progress.label}
+                    value={progress.percent}
+                    showValue
+                    tone="primary"
+                    className="[&_span]:text-on-sidebar"
+                  />
+                  {progress.warning && (
+                    <p className="mt-2 rounded-badge bg-warning-bg px-2.5 py-1.5 text-[11px] font-medium text-warning">
+                      {progress.warning}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {errorMsg && (
+                <div
+                  role="alert"
+                  className="mt-2 flex w-full max-w-md items-start gap-2 rounded-control border border-error/40 bg-error-bg px-3 py-2 text-left text-xs text-error"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <div className="flex flex-col gap-0.5">
+                    <span className="font-mono text-[10px] font-semibold">
+                      {errorMsg.code}
+                    </span>
+                    <span>{errorMsg.message}</span>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link
-                href="/explorer"
-                className="inline-flex h-11 items-center gap-2 rounded-control bg-primary px-5 text-sm font-medium text-white transition-colors duration-150 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              <Button
+                variant="primary"
+                loading={processing}
+                onClick={() => void handleUploadAndOpen()}
+                className="px-5"
               >
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
-                <span>Explain My Diagram</span>
-              </Link>
-              <span className="text-xs text-sidebar-muted">
-                Sample loaded: Basic CPU Architecture (Demo data)
-              </span>
+                <span>
+                  {selectedFile
+                    ? "Upload & Open Studio"
+                    : "Explain My Diagram"}
+                </span>
+              </Button>
+              {errorMsg && selectedFile && !processing && (
+                <Button
+                  variant="outline"
+                  onClick={() => void handleUploadAndOpen()}
+                  className="h-11 border-navy-border bg-navy-surface px-4 text-on-sidebar hover:bg-navy-surface/80"
+                >
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  <span>Retry</span>
+                </Button>
+              )}
+              {!selectedFile && (
+                <span className="text-xs text-sidebar-muted">
+                  Sample loaded: Basic CPU Architecture (Demo data)
+                </span>
+              )}
             </div>
+
+            <p className="text-[11px] text-sidebar-muted">
+              Free-tier AI notice: avoid uploading private or personal documents.
+            </p>
           </div>
 
           {/* Right centered CPU preview card */}

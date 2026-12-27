@@ -1,0 +1,453 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  AlertCircle,
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
+import {
+  Badge,
+  Button,
+  Card,
+  Modal,
+  ProgressBar,
+  Tabs,
+} from "@/components/ui";
+import {
+  retryProcessDocument,
+  type ProcessProgress,
+} from "@/lib/documents/process-client";
+import type { AllowedFileType } from "@/lib/documents/file-signature";
+
+interface DocumentPageItem {
+  pageNumber: number;
+  text: string;
+  textSource: string;
+  imageUrl: string | null;
+  diagramId: string | null;
+}
+
+interface DocumentDetail {
+  id: string;
+  title: string;
+  subject: string;
+  fileType: string;
+  status: string;
+  errorMessage: string | null;
+  pageCount: number;
+  createdAt: string;
+  originalFileUrl: string | null;
+  pages: DocumentPageItem[];
+}
+
+export interface DocumentStudioViewProps {
+  documentId: string;
+}
+
+export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
+  const router = useRouter();
+  const [doc, setDoc] = useState<DocumentDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [retrying, setRetrying] = useState(false);
+  const [progress, setProgress] = useState<ProcessProgress | null>(null);
+  const [pagesNeedingReview, setPagesNeedingReview] = useState<number[]>([]);
+  const [truncatedNotice, setTruncatedNotice] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const loadDocument = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/documents/${documentId}`);
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as {
+          error?: { message?: string };
+        };
+        throw new Error(json.error?.message ?? "Could not load document.");
+      }
+      const data = (await res.json()) as DocumentDetail;
+      setDoc(data);
+      setPageIndex(0);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not load document."
+      );
+      setDoc(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [documentId]);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/documents/${documentId}`)
+      .then(async (res) => {
+        if (!res.ok) {
+          const json = (await res.json().catch(() => ({}))) as {
+            error?: { message?: string };
+          };
+          throw new Error(json.error?.message ?? "Could not load document.");
+        }
+        return (await res.json()) as DocumentDetail;
+      })
+      .then((data) => {
+        if (active) {
+          setDoc(data);
+          setPageIndex(0);
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setError(
+            err instanceof Error ? err.message : "Could not load document."
+          );
+          setDoc(null);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [documentId]);
+
+  const handleRetry = async () => {
+    if (!doc?.originalFileUrl) return;
+    const normalizedType =
+      doc.fileType === "jpeg" ? "jpg" : (doc.fileType as AllowedFileType);
+    setRetrying(true);
+    setError(null);
+    setPagesNeedingReview([]);
+    setTruncatedNotice(null);
+
+    try {
+      const result = await retryProcessDocument({
+        documentId: doc.id,
+        originalFileUrl: doc.originalFileUrl,
+        fileType: normalizedType,
+        onProgress: setProgress,
+      });
+      setPagesNeedingReview(result.pagesNeedingReview);
+      if (result.truncatedNotice) {
+        setTruncatedNotice(result.truncatedNotice);
+      }
+      await loadDocument();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Retry failed. Please try again."
+      );
+    } finally {
+      setRetrying(false);
+      setProgress(null);
+    }
+  };
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/documents/${documentId}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as {
+          error?: { message?: string };
+        };
+        throw new Error(json.error?.message ?? "Could not delete document.");
+      }
+      router.push("/library");
+      router.refresh();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not delete document."
+      );
+      setDeleting(false);
+      setDeleteOpen(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 animate-pulse">
+        <div className="h-32 rounded-card border border-border-subtle bg-card" />
+        <div className="h-[440px] rounded-card border border-border-subtle bg-card" />
+      </div>
+    );
+  }
+
+  if (error && !doc) {
+    return (
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+        <Card className="flex flex-col items-center gap-3 py-12 text-center">
+          <AlertCircle className="h-8 w-8 text-error" aria-hidden="true" />
+          <h1 className="font-heading text-xl font-semibold text-ink">
+            Document unavailable
+          </h1>
+          <p className="max-w-md text-sm text-ink-muted">{error}</p>
+          <div className="flex flex-wrap gap-2.5 pt-2">
+            <Button variant="outline" onClick={() => void loadDocument()}>
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              <span>Retry</span>
+            </Button>
+            <Link
+              href="/dashboard"
+              className="inline-flex h-11 items-center gap-2 rounded-control bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              Back to Dashboard
+            </Link>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!doc) return null;
+
+  const activePage = doc.pages[pageIndex] ?? null;
+  const totalPages = doc.pages.length;
+
+  const statusVariant =
+    doc.status === "ready"
+      ? "success"
+      : doc.status === "failed"
+        ? "error"
+        : "warning";
+
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
+      {/* Header & Action Bar */}
+      <Card className="flex flex-col gap-4 p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex flex-col gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/library"
+                className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>My Library</span>
+              </Link>
+              <Badge variant={statusVariant}>{doc.status}</Badge>
+              <Badge variant="primary">{doc.subject}</Badge>
+            </div>
+            <h1 className="font-heading text-2xl font-semibold tracking-tight text-ink">
+              {doc.title}
+            </h1>
+            <p className="text-xs text-ink-muted">
+              {totalPages} {totalPages === 1 ? "page" : "pages"} extracted ·{" "}
+              {doc.fileType.toUpperCase()}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {doc.originalFileUrl && (
+              <Button
+                variant="outline"
+                loading={retrying}
+                onClick={() => void handleRetry()}
+                className="h-10 px-3.5 text-xs"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Retry processing</span>
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              onClick={() => setDeleteOpen(true)}
+              className="h-10 border-error/30 px-3.5 text-xs text-error hover:bg-error-bg"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Delete</span>
+            </Button>
+          </div>
+        </div>
+
+        {retrying && progress && (
+          <ProgressBar
+            label={progress.label}
+            value={progress.percent}
+            showValue
+            tone="primary"
+          />
+        )}
+
+        {truncatedNotice && (
+          <div className="rounded-control border border-warning/30 bg-warning-bg px-3.5 py-2 text-xs font-medium text-warning">
+            {truncatedNotice}
+          </div>
+        )}
+
+        {pagesNeedingReview.length > 0 && (
+          <div className="rounded-control border border-warning/30 bg-warning-bg px-3.5 py-2 text-xs text-warning">
+            Pages needing text review (low OCR confidence or Gemini vision not
+            configured):{" "}
+            <span className="font-mono font-semibold">
+              {pagesNeedingReview.join(", ")}
+            </span>
+          </div>
+        )}
+
+        {(error || doc.errorMessage) && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-control border border-error/30 bg-error-bg px-3.5 py-2.5 text-xs text-error"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{error ?? doc.errorMessage}</span>
+          </div>
+        )}
+      </Card>
+
+      {/* Document workspace */}
+      {totalPages === 0 ? (
+        <Card className="flex flex-col items-center gap-3 py-12 text-center">
+          <h2 className="font-heading text-lg font-semibold text-ink">
+            No processed pages yet
+          </h2>
+          <p className="max-w-md text-sm text-ink-muted">
+            {doc.status === "failed"
+              ? "Processing failed for this file. Upload a valid PDF, JPG, or PNG from the dashboard."
+              : "Use Retry processing above to extract pages and text from the stored file."}
+          </p>
+          <div className="flex gap-2.5 pt-1">
+            {doc.originalFileUrl && doc.status !== "failed" && (
+              <Button
+                variant="primary"
+                loading={retrying}
+                onClick={() => void handleRetry()}
+              >
+                Process now
+              </Button>
+            )}
+            <Link
+              href="/dashboard"
+              className="inline-flex h-11 items-center rounded-control border border-border-subtle bg-card px-4 text-sm font-medium text-ink hover:bg-surface-muted"
+            >
+              Upload another file
+            </Link>
+          </div>
+        </Card>
+      ) : (
+        <Card className="flex flex-col gap-5 p-6">
+          {/* Page navigation bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Button
+                variant="icon"
+                aria-label="Previous page"
+                disabled={pageIndex === 0}
+                onClick={() => setPageIndex((i) => Math.max(0, i - 1))}
+              >
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              </Button>
+              <span className="min-w-[100px] text-center font-mono text-xs text-ink-muted">
+                Page {activePage?.pageNumber ?? 1} of {totalPages}
+              </span>
+              <Button
+                variant="icon"
+                aria-label="Next page"
+                disabled={pageIndex >= totalPages - 1}
+                onClick={() =>
+                  setPageIndex((i) => Math.min(totalPages - 1, i + 1))
+                }
+              >
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </div>
+
+            {activePage && (
+              <Badge variant="neutral">
+                Text source: {activePage.textSource}
+              </Badge>
+            )}
+          </div>
+
+          <Tabs
+            ariaLabel="Document page views"
+            items={[
+              {
+                id: "page",
+                label: "Page image",
+                content: (
+                  <div className="flex min-h-[360px] items-center justify-center rounded-card border border-navy-border bg-sidebar p-4 sm:p-6">
+                    {activePage?.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={activePage.imageUrl}
+                        alt={`${doc.title} — page ${activePage.pageNumber}`}
+                        className="max-h-[680px] w-auto rounded-control border border-navy-border/70 bg-white object-contain"
+                      />
+                    ) : (
+                      <p className="text-sm text-sidebar-muted">
+                        Page image is unavailable. Try Retry processing.
+                      </p>
+                    )}
+                  </div>
+                ),
+              },
+              {
+                id: "text",
+                label: "Extracted text",
+                content: (
+                  <div className="min-h-[260px] rounded-control border border-border-subtle bg-surface p-5">
+                    {activePage?.text ? (
+                      <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">
+                        {activePage.text}
+                      </p>
+                    ) : (
+                      <p className="text-sm text-ink-muted">
+                        No readable text was extracted from this page.
+                      </p>
+                    )}
+                  </div>
+                ),
+              },
+            ]}
+          />
+        </Card>
+      )}
+
+      <Modal
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        title="Delete document?"
+        description="This permanently removes the file, extracted pages, and images from your library."
+        footer={
+          <>
+            <Button
+              variant="outline"
+              autoFocus
+              disabled={deleting}
+              onClick={() => setDeleteOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              loading={deleting}
+              onClick={() => void handleDelete()}
+              className="bg-error hover:bg-error/90"
+            >
+              Delete document
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-ink-muted">
+          You are about to delete{" "}
+          <strong className="font-semibold text-ink">{doc.title}</strong>.
+        </p>
+      </Modal>
+    </div>
+  );
+}
