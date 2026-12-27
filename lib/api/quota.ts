@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { ApiError } from "./errors";
 
 export const VISION_PAGES_DAILY_LIMIT = 20;
+export const DIAGRAM_DAILY_LIMIT = 10;
 export const EXPLAIN_DAILY_LIMIT = 40;
 
 export interface QuotaCheckResult {

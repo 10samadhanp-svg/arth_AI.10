@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  Network,
   RotateCcw,
   Trash2,
 } from "lucide-react";
@@ -62,6 +63,7 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
   const [truncatedNotice, setTruncatedNotice] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [analyzingDiagram, setAnalyzingDiagram] = useState(false);
 
   const loadDocument = useCallback(async () => {
     setLoading(true);
@@ -150,6 +152,46 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
     } finally {
       setRetrying(false);
       setProgress(null);
+    }
+  };
+
+  const handleExploreDiagram = async () => {
+    const active = doc?.pages[pageIndex];
+    if (!doc || !active) return;
+
+    if (active.diagramId) {
+      router.push(`/explorer/${active.diagramId}`);
+      return;
+    }
+
+    setAnalyzingDiagram(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/diagram/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          documentId: doc.id,
+          pageNumber: active.pageNumber,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        diagramId?: string;
+        error?: { message?: string };
+      };
+      if (!res.ok || !json.diagramId) {
+        throw new Error(
+          json.error?.message ?? "Could not analyze this page as a diagram."
+        );
+      }
+      router.push(`/explorer/${json.diagramId}`);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not analyze this page as a diagram."
+      );
+      setAnalyzingDiagram(false);
     }
   };
 
@@ -366,9 +408,28 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
             </div>
 
             {activePage && (
-              <Badge variant="neutral">
-                Text source: {activePage.textSource}
-              </Badge>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Badge variant="neutral">
+                  Text source: {activePage.textSource}
+                </Badge>
+                {activePage.imageUrl && (
+                  <Button
+                    variant="primary"
+                    loading={analyzingDiagram}
+                    onClick={() => void handleExploreDiagram()}
+                    className="h-9 px-3.5 text-xs"
+                  >
+                    <Network className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      {analyzingDiagram
+                        ? "Analyzing..."
+                        : activePage.diagramId
+                          ? "Open diagram"
+                          : "Explore diagram"}
+                    </span>
+                  </Button>
+                )}
+              </div>
             )}
           </div>
 
