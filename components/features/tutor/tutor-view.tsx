@@ -1,314 +1,973 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { CheckCircle2, HelpCircle, Plus, Send } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
+import {
+  AlertCircle,
+  CheckCircle2,
+  FileText,
+  Loader2,
+  Mic,
+  Pause,
+  Plus,
+  Send,
+  Square,
+  Volume2,
+} from "lucide-react";
 import { Badge, Button, Card, Select } from "@/components/ui";
 import {
-  STUDIO_LANGUAGES,
-  TUTOR_CHECK_QUESTION,
-  TUTOR_INITIAL_ANSWER,
-  TUTOR_INITIAL_QUESTION,
-  TUTOR_SUGGESTIONS,
-  type DemoLanguage,
-  type TutorMessage,
-} from "@/lib/demo-data";
+  MAX_RECORDING_SECONDS,
+  convertAudioBlobToWav,
+  pickSupportedAudioMimeType,
+} from "@/lib/audio/wav-recorder";
+import { buildTutorSpeechText } from "@/lib/audio/tts-text";
+import {
+  LANGUAGE_LABELS,
+  SUPPORTED_LANGUAGES,
+  TUTOR_MODES,
+  type SupportedLanguage,
+  type TutorMode,
+} from "@/lib/ai/schemas";
 
-interface ConversationTurn {
+interface DocumentOption {
   id: string;
-  question: string;
-  answer: TutorMessage;
+  title: string;
+  status: string;
 }
 
-export function TutorView() {
-  const [language, setLanguage] = useState<DemoLanguage>("en");
-  const [simplerMode, setSimplerMode] = useState(false);
-  const [composer, setComposer] = useState("");
-  const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
-  const [extraTurns, setExtraTurns] = useState<ConversationTurn[]>([]);
+interface TutorAnswerPart {
+  explanation: string;
+  steps: string[];
+  example: string | null;
+  takeaway: string | null;
+}
 
-  const initialAnswer =
-    language === "mr"
-      ? TUTOR_INITIAL_ANSWER.mr
-      : simplerMode
-        ? TUTOR_INITIAL_ANSWER.simple
-        : TUTOR_INITIAL_ANSWER.en;
+interface TutorTurn {
+  id: string;
+  messageId: string | null;
+  question: string;
+  mode: TutorMode;
+  language: SupportedLanguage;
+  answer: {
+    fromDocument: TutorAnswerPart | null;
+    generalKnowledge: TutorAnswerPart | null;
+    note: string | null;
+    practiceQuestion: string | null;
+  };
+  pageRefs: number[];
+  foundInDocument: boolean;
+}
 
-  const selectedOption = TUTOR_CHECK_QUESTION.options.find(
-    (opt) => opt.label === selectedChoice
+function AnswerPartBlock({ part }: { part: TutorAnswerPart }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <h3 className="font-heading text-xs font-semibold uppercase tracking-wide text-ink-muted">
+          Explanation
+        </h3>
+        <p className="text-sm leading-relaxed text-ink">
+          {part.explanation}
+        </p>
+      </div>
+
+      {part.steps.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <h3 className="font-heading text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            Steps
+          </h3>
+          <ol className="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-ink-muted">
+            {part.steps.map((step, idx) => (
+              <li key={idx}>{step}</li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      {(part.example || part.takeaway) && (
+        <div className="grid gap-3 md:grid-cols-2">
+          {part.example && (
+            <div className="rounded-control border border-border-subtle bg-surface p-4">
+              <h3 className="mb-1 text-xs font-semibold text-primary">
+                Example
+              </h3>
+              <p className="text-xs leading-relaxed text-ink-muted">
+                {part.example}
+              </p>
+            </div>
+          )}
+          {part.takeaway && (
+            <div className="rounded-control border border-highlight bg-highlight p-4">
+              <h3 className="mb-1 text-xs font-semibold text-on-highlight">
+                Key Takeaway
+              </h3>
+              <p className="text-xs leading-relaxed text-on-highlight">
+                {part.takeaway}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
+}
 
-  const handleReset = () => {
-    setExtraTurns([]);
-    setSimplerMode(false);
-    setSelectedChoice(null);
-    setComposer("");
+export interface TutorViewProps {
+  initialDocumentId?: string;
+  initialTopic?: string;
+  initialMode?: TutorMode;
+}
+
+const MODE_LABELS: Record<TutorMode, string> = {
+  ask: "Ask",
+  simpler: "Simpler",
+  example: "Example",
+  steps: "Steps",
+  technical: "Technical",
+  diagram: "Diagram",
+  practice: "Practice",
+};
+
+const LANGUAGE_SELECT_OPTIONS = SUPPORTED_LANGUAGES.map((code) => {
+  const meta = LANGUAGE_LABELS[code];
+  return {
+    value: code,
+    label: meta.beta ? `${meta.native} — Beta` : meta.native,
+  };
+});
+
+export function TutorView({
+  initialDocumentId = "",
+  initialTopic = "",
+  initialMode = "ask",
+}: TutorViewProps) {
+  const [docs, setDocs] = useState<DocumentOption[]>([]);
+  const [docsLoaded, setDocsLoaded] = useState(false);
+  const [documentId, setDocumentId] = useState(initialDocumentId);
+  const [topic, setTopic] = useState(initialTopic);
+  const [language, setLanguage] = useState<SupportedLanguage>("en");
+  const [mode, setMode] = useState<TutorMode>(initialMode);
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [turns, setTurns] = useState<TutorTurn[]>([]);
+  const [composer, setComposer] = useState("");
+  const [sending, setSending] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [transcribing, setTranscribing] = useState(false);
+  const [audioLoadingId, setAudioLoadingId] = useState<string | null>(null);
+  const [audioPlayingId, setAudioPlayingId] = useState<string | null>(null);
+  const [audioUrls, setAudioUrls] = useState<Record<string, string>>({});
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const activeAudioIdRef = useRef<string | null>(null);
+  const speechActiveIdRef = useRef<string | null>(null);
+
+  const stopAudioPlayback = () => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    speechActiveIdRef.current = null;
+    setAudioPlayingId(null);
   };
 
-  const handleAsk = (text: string, preset?: TutorMessage) => {
-    const trimmed = text.trim();
-    if (!trimmed) return;
+  const stopTracksAndTimer = () => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
+    }
+  };
 
-    const reply: TutorMessage =
-      preset ?? {
-        id: `demo-${extraTurns.length + 1}`,
-        role: "tutor",
-        topic: "CPU Architecture (Demo)",
-        sections: [
-          {
-            heading: "Demo response",
-            body: `In Stage 2C this tutor runs on demo data. Your question ("${trimmed}") will be answered using your uploaded Computer Engineering PDF once Stage 7 connects Gemini.`,
-          },
-        ],
-        note: "Try the suggested chips above for full sample explanations.",
+  useEffect(() => {
+    return () => {
+      if (
+        mediaRecorderRef.current &&
+        mediaRecorderRef.current.state !== "inactive"
+      ) {
+        mediaRecorderRef.current.stop();
+      }
+      stopTracksAndTimer();
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.src = "";
+        audioRef.current = null;
+      }
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  const speakWithBrowserFallback = (turn: TutorTurn, reasonMsg: string) => {
+    const langMeta = LANGUAGE_LABELS[turn.language];
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      const msg = `${reasonMsg} Your browser does not support voice playback.`;
+      setErrorMsg(msg);
+      setAnnouncement(msg);
+      return;
+    }
+
+    const synth = window.speechSynthesis;
+    const voices = synth.getVoices();
+    const targetPrefix = turn.language.toLowerCase();
+    const matchingVoice =
+      voices.find((v) => v.lang.toLowerCase() === `${targetPrefix}-in`) ??
+      voices.find((v) => v.lang.toLowerCase().startsWith(targetPrefix));
+
+    if (!matchingVoice) {
+      const msg = `${reasonMsg} No ${langMeta.name} voice is installed in your browser.`;
+      setErrorMsg(msg);
+      setAnnouncement(msg);
+      return;
+    }
+
+    const text = buildTutorSpeechText(turn.answer, turn.language);
+    if (!text) {
+      setErrorMsg(`${reasonMsg} No readable text found.`);
+      return;
+    }
+
+    synth.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.voice = matchingVoice;
+    utterance.lang = matchingVoice.lang;
+    utterance.onend = () => {
+      if (speechActiveIdRef.current === turn.id) {
+        speechActiveIdRef.current = null;
+        setAudioPlayingId(null);
+        setAnnouncement("Finished playing tutor answer.");
+      }
+    };
+    utterance.onerror = () => {
+      if (speechActiveIdRef.current === turn.id) {
+        speechActiveIdRef.current = null;
+        setAudioPlayingId(null);
+      }
+    };
+
+    speechActiveIdRef.current = turn.id;
+    activeAudioIdRef.current = null;
+    setAudioPlayingId(turn.id);
+    const notice = `${reasonMsg} Playing with your browser's ${langMeta.name} voice.`;
+    setErrorMsg(notice);
+    setAnnouncement(notice);
+    synth.speak(utterance);
+  };
+
+  const handleToggleAudio = async (turn: TutorTurn) => {
+    setErrorMsg(null);
+
+    // Toggle pause/resume if browser speech fallback is active for this turn
+    if (
+      speechActiveIdRef.current === turn.id &&
+      typeof window !== "undefined" &&
+      "speechSynthesis" in window
+    ) {
+      const synth = window.speechSynthesis;
+      if (synth.speaking && !synth.paused) {
+        synth.pause();
+        setAudioPlayingId(null);
+        setAnnouncement("Audio paused.");
+      } else if (synth.paused) {
+        synth.resume();
+        setAudioPlayingId(turn.id);
+        setAnnouncement("Playing tutor answer.");
+      }
+      return;
+    }
+
+    // Toggle pause/resume if this turn's WAV audio is already loaded
+    if (activeAudioIdRef.current === turn.id && audioRef.current) {
+      if (!audioRef.current.paused) {
+        audioRef.current.pause();
+        setAudioPlayingId(null);
+        setAnnouncement("Audio paused.");
+      } else {
+        try {
+          await audioRef.current.play();
+          setAudioPlayingId(turn.id);
+          setAnnouncement("Playing tutor answer.");
+        } catch {
+          setErrorMsg("Could not resume audio playback.");
+        }
+      }
+      return;
+    }
+
+    // Stop any other playing answer first
+    stopAudioPlayback();
+
+    const playUrl = async (url: string) => {
+      if (!audioRef.current) {
+        const el = new Audio();
+        el.onended = () => {
+          setAudioPlayingId(null);
+          setAnnouncement("Finished playing tutor answer.");
+        };
+        el.onerror = () => {
+          setAudioPlayingId(null);
+          speakWithBrowserFallback(turn, "Could not play the generated audio.");
+        };
+        audioRef.current = el;
+      }
+      audioRef.current.src = url;
+      activeAudioIdRef.current = turn.id;
+      await audioRef.current.play();
+      setAudioPlayingId(turn.id);
+      setAnnouncement("Playing tutor answer.");
+    };
+
+    const cachedUrl = audioUrls[turn.id];
+    if (cachedUrl) {
+      try {
+        await playUrl(cachedUrl);
+      } catch {
+        speakWithBrowserFallback(turn, "Could not play saved audio.");
+      }
+      return;
+    }
+
+    if (!turn.messageId) {
+      speakWithBrowserFallback(turn, "Saved AI audio is unavailable.");
+      return;
+    }
+
+    setAudioLoadingId(turn.id);
+    setAnnouncement("Generating audio for this tutor answer...");
+
+    try {
+      const res = await fetch("/api/audio/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messageId: turn.messageId }),
+      });
+
+      const json = (await res.json().catch(() => ({}))) as {
+        audioUrl?: string;
+        error?: { code?: string; message?: string };
       };
 
-    setExtraTurns((prev) => [
-      ...prev,
-      { id: `${Date.now()}`, question: trimmed, answer: reply },
-    ]);
+      if (!res.ok || !json.audioUrl) {
+        const msg =
+          json.error?.message ?? "Could not generate AI audio for this answer.";
+        speakWithBrowserFallback(turn, msg);
+        return;
+      }
+
+      setAudioUrls((prev) => ({ ...prev, [turn.id]: json.audioUrl! }));
+      await playUrl(json.audioUrl);
+    } catch {
+      speakWithBrowserFallback(turn, "Network error while generating AI audio.");
+    } finally {
+      setAudioLoadingId(null);
+    }
+  };
+
+  const stopRecording = () => {
+    if (
+      mediaRecorderRef.current &&
+      mediaRecorderRef.current.state !== "inactive"
+    ) {
+      mediaRecorderRef.current.stop();
+    }
+    setRecording(false);
+    stopTracksAndTimer();
+  };
+
+  const transcribeRecordedBlob = async (rawBlob: Blob) => {
+    setTranscribing(true);
+    setErrorMsg(null);
+    setAnnouncement("Converting and transcribing your voice question...");
+
+    try {
+      const wavBlob = await convertAudioBlobToWav(rawBlob, MAX_RECORDING_SECONDS);
+      const formData = new FormData();
+      formData.append("audio", wavBlob, "question.wav");
+      formData.append("language", language);
+
+      const res = await fetch("/api/tutor/transcribe", {
+        method: "POST",
+        body: formData,
+      });
+
+      const json = (await res.json().catch(() => ({}))) as {
+        text?: string;
+        error?: { message?: string };
+      };
+
+      if (!res.ok) {
+        const msg =
+          json.error?.message ?? "Could not transcribe your recording. Please try again.";
+        setErrorMsg(msg);
+        setAnnouncement(`Error: ${msg}`);
+        return;
+      }
+
+      const transcribed = (json.text ?? "").trim();
+      if (!transcribed) {
+        const msg = "Could not hear a clear question. Please try speaking closer to the mic.";
+        setErrorMsg(msg);
+        setAnnouncement(msg);
+        return;
+      }
+
+      setComposer((prev) => {
+        const next = prev.trim() ? `${prev.trim()} ${transcribed}` : transcribed;
+        return next.slice(0, 1000);
+      });
+      setAnnouncement("Voice question added to the box. Please review it and press Send.");
+      textareaRef.current?.focus();
+    } catch {
+      const msg = "Could not process your recording. Please try again or type your question.";
+      setErrorMsg(msg);
+      setAnnouncement(`Error: ${msg}`);
+    } finally {
+      setTranscribing(false);
+    }
+  };
+
+  const startRecording = async () => {
+    if (sending || transcribing) return;
+    setErrorMsg(null);
+
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === "undefined"
+    ) {
+      const msg = "Voice recording is not supported in this browser. Please type your question.";
+      setErrorMsg(msg);
+      setAnnouncement(msg);
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+
+      const mimeType = pickSupportedAudioMimeType();
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
+
+      chunksRef.current = [];
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) {
+          chunksRef.current.push(event.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        const blobType = recorder.mimeType || mimeType || "audio/webm";
+        const recorded = new Blob(chunksRef.current, { type: blobType });
+        chunksRef.current = [];
+        stopTracksAndTimer();
+        setRecording(false);
+        if (recorded.size > 0) {
+          void transcribeRecordedBlob(recorded);
+        }
+      };
+
+      recorder.start();
+      setRecording(true);
+      setRecordSeconds(0);
+      setAnnouncement("Recording started. Speak your question (maximum 30 seconds).");
+
+      let elapsed = 0;
+      timerRef.current = setInterval(() => {
+        elapsed += 1;
+        setRecordSeconds(elapsed);
+        if (elapsed >= MAX_RECORDING_SECONDS) {
+          stopRecording();
+        }
+      }, 1000);
+    } catch (err) {
+      stopTracksAndTimer();
+      setRecording(false);
+      const name = err instanceof Error ? err.name : "";
+      const msg =
+        name === "NotAllowedError" || name === "PermissionDeniedError"
+          ? "Microphone permission was denied. Allow microphone access in your browser settings or type your question."
+          : name === "NotFoundError"
+            ? "No microphone was found on this device. Please type your question."
+            : "Could not access the microphone. Please type your question.";
+      setErrorMsg(msg);
+      setAnnouncement(msg);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/documents")
+      .then(async (res) => {
+        if (!res.ok) return [];
+        const json = (await res.json()) as { documents?: DocumentOption[] };
+        return (json.documents ?? []).filter((d) => d.status === "ready");
+      })
+      .then((readyDocs) => {
+        if (!active) return;
+        setDocs(readyDocs);
+        if (!initialDocumentId && readyDocs.length > 0) {
+          setDocumentId(readyDocs[0].id);
+        }
+      })
+      .catch(() => {
+        // Leave document picker empty if unavailable.
+      })
+      .finally(() => {
+        if (active) setDocsLoaded(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [initialDocumentId]);
+
+  const handleNewConversation = () => {
+    stopAudioPlayback();
+    activeAudioIdRef.current = null;
+    setAudioUrls({});
+    setConversationId(null);
+    setTurns([]);
+    setErrorMsg(null);
     setComposer("");
+    setAnnouncement("Started a new conversation.");
+  };
+
+  const askTutor = async (questionText: string, overrideMode?: TutorMode) => {
+    const trimmed = questionText.trim();
+    if (!trimmed) return;
+    if (!documentId) {
+      setErrorMsg("Please select an uploaded document first.");
+      return;
+    }
+
+    const activeMode = overrideMode ?? mode;
+    setSending(true);
+    setErrorMsg(null);
+    setAnnouncement("Thinking about your question...");
+
+    try {
+      const res = await fetch("/api/tutor/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          conversationId,
+          documentId,
+          topic: topic.trim() || null,
+          message: trimmed,
+          language,
+          level: activeMode === "technical" ? "technical" : "simple",
+          mode: activeMode,
+        }),
+      });
+
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: { message?: string };
+        conversationId?: string;
+        messageId?: string | null;
+        answer?: TutorTurn["answer"];
+        pageRefs?: number[];
+        foundInDocument?: boolean;
+      };
+
+      if (!res.ok || !json.answer) {
+        const msg =
+          json.error?.message ?? "Could not get an answer. Please try again.";
+        setErrorMsg(msg);
+        setAnnouncement(`Error: ${msg}`);
+        return;
+      }
+
+      if (json.conversationId) {
+        setConversationId(json.conversationId);
+      }
+
+      const newTurn: TutorTurn = {
+        id: json.messageId ?? `turn-${turns.length + 1}`,
+        messageId: json.messageId ?? null,
+        question: trimmed,
+        mode: activeMode,
+        language,
+        answer: json.answer,
+        pageRefs: Array.isArray(json.pageRefs) ? json.pageRefs : [],
+        foundInDocument: Boolean(json.foundInDocument),
+      };
+
+      setTurns((prev) => [...prev, newTurn]);
+      setComposer("");
+
+      const summary =
+        newTurn.answer.fromDocument?.explanation ??
+        newTurn.answer.generalKnowledge?.explanation ??
+        newTurn.answer.note ??
+        "";
+      const refText =
+        newTurn.pageRefs.length > 0
+          ? ` Referenced pages: ${newTurn.pageRefs.join(", ")}.`
+          : "";
+      setAnnouncement(
+        newTurn.foundInDocument
+          ? `Tutor answered from your document: ${summary}${refText}`
+          : `Not found in document. General knowledge answer: ${summary}`
+      );
+    } catch {
+      const msg = "Network error. Please check your connection and try again.";
+      setErrorMsg(msg);
+      setAnnouncement(`Error: ${msg}`);
+    } finally {
+      setSending(false);
+    }
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    handleAsk(composer);
+    void askTutor(composer);
   };
+
+  const selectedDoc = docs.find((d) => d.id === documentId);
+  const langMeta = LANGUAGE_LABELS[language];
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
-      {/* Header card */}
-      <Card className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-heading text-2xl font-semibold tracking-tight text-ink">
-              AI Tutor
-            </h1>
-            <Badge variant="primary">Computer Organization</Badge>
-            <Badge variant="neutral">Topic: CPU Architecture</Badge>
-            <Badge variant="warning">Demo data</Badge>
-          </div>
-          <p className="text-sm text-ink-muted">
-            Structured step-by-step explanations with examples and quick
-            understanding checks.
-          </p>
-        </div>
+      {/* Screen-reader announcements */}
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="w-40">
-            <Select
-              label="Language"
-              options={STUDIO_LANGUAGES}
-              value={language}
-              onChange={(event) => {
-                setLanguage(event.target.value === "mr" ? "mr" : "en");
-                setSimplerMode(false);
-              }}
-              className="h-10"
-            />
+      {/* Header card */}
+      <Card className="flex flex-col gap-4 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-heading text-2xl font-semibold tracking-tight text-ink">
+                AI Tutor
+              </h1>
+              {selectedDoc && <Badge variant="primary">{selectedDoc.title}</Badge>}
+              {topic && <Badge variant="neutral">Topic: {topic}</Badge>}
+              {langMeta.beta && <Badge variant="warning">Beta language</Badge>}
+            </div>
+            <p className="text-sm text-ink-muted">
+              Answers are grounded only in your selected document with cited
+              page numbers.
+            </p>
           </div>
+
           <Button
             variant="primary"
-            className="mt-6 h-10 px-4"
-            onClick={handleReset}
+            className="h-10 px-4"
+            onClick={handleNewConversation}
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>New Conversation</span>
           </Button>
         </div>
-      </Card>
 
-      {/* Main starter question bubble */}
-      <div className="ml-auto max-w-2xl rounded-card bg-sidebar px-5 py-3.5 text-sm leading-relaxed text-on-sidebar">
-        {TUTOR_INITIAL_QUESTION}
-      </div>
-
-      {/* Structured tutor answer card */}
-      <Card className="flex flex-col gap-5 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-primary font-heading text-sm font-bold text-white"
-              aria-hidden="true"
-            >
-              A
-            </span>
-            <h2 className="font-heading text-base font-semibold text-ink">
-              ArthAI Tutor · {initialAnswer.topic}
-            </h2>
-          </div>
-
-          <Button
-            variant="outline"
-            className="h-9 px-3 text-xs"
-            onClick={() => {
-              setLanguage("en");
-              setSimplerMode((prev) => !prev);
+        <div className="grid gap-3 md:grid-cols-2">
+          <Select
+            label="Document"
+            options={
+              docs.length > 0
+                ? docs.map((d) => ({ value: d.id, label: d.title }))
+                : [{ value: "", label: "No ready documents yet" }]
+            }
+            value={documentId}
+            onChange={(event) => {
+              setDocumentId(event.target.value);
+              setConversationId(null);
+              setTurns([]);
             }}
-          >
-            {simplerMode
-              ? "Show full explanation"
-              : "Ask for a simpler explanation"}
-          </Button>
+          />
+          <Select
+            label="Language"
+            options={LANGUAGE_SELECT_OPTIONS}
+            value={language}
+            onChange={(event) =>
+              setLanguage(event.target.value as SupportedLanguage)
+            }
+          />
         </div>
 
-        <div className="flex flex-col gap-4">
-          {initialAnswer.sections?.map((sec) => (
-            <div key={sec.heading} className="flex flex-col gap-1">
-              <h3 className="font-heading text-sm font-semibold text-ink">
-                {sec.heading}
-              </h3>
-              <p className="text-sm leading-relaxed text-ink-muted">
-                {sec.body}
+        {/* Mode buttons */}
+        <div
+          role="group"
+          aria-label="Tutor response mode"
+          className="flex flex-wrap items-center gap-2"
+        >
+          <span className="text-xs font-medium text-ink-muted">Mode:</span>
+          {TUTOR_MODES.map((m) => {
+            const active = mode === m;
+            return (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setMode(m)}
+                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                  active
+                    ? "border-primary bg-highlight text-on-highlight"
+                    : "border-border-subtle bg-surface-muted text-ink hover:border-border-strong"
+                }`}
+              >
+                {MODE_LABELS[m]}
+              </button>
+            );
+          })}
+        </div>
+      </Card>
+
+      {docsLoaded && docs.length === 0 ? (
+        <Card className="flex flex-col items-center gap-3 py-12 text-center">
+          <FileText className="h-7 w-7 text-ink-muted" aria-hidden="true" />
+          <h2 className="font-heading text-lg font-semibold text-ink">
+            Upload a document to start tutoring
+          </h2>
+          <p className="max-w-md text-sm text-ink-muted">
+            The AI Tutor answers strictly from your uploaded Computer
+            Engineering PDF or image.
+          </p>
+          <Link
+            href="/dashboard"
+            className="inline-flex h-10 items-center rounded-control bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover"
+          >
+            Go to Dashboard
+          </Link>
+        </Card>
+      ) : (
+        <>
+          {/* Conversation turns */}
+          {turns.length === 0 && (
+            <Card className="flex flex-col gap-2 p-6">
+              <p className="font-heading text-sm font-semibold text-ink">
+                Ask a question about your document
               </p>
+              <p className="text-xs text-ink-muted">
+                Choose a mode above (Ask, Simpler, Example, Steps, Technical,
+                Diagram, or Practice). Every answer cites real page numbers or
+                tells you honestly when something is missing from the file.
+              </p>
+            </Card>
+          )}
+
+          {turns.map((turn) => (
+            <div key={turn.id} className="flex flex-col gap-3">
+              <div className="ml-auto max-w-2xl rounded-card bg-sidebar px-5 py-3.5 text-sm leading-relaxed text-on-sidebar">
+                {turn.question}
+              </div>
+
+              <Card className="flex flex-col gap-5 p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-primary font-heading text-sm font-bold text-white"
+                      aria-hidden="true"
+                    >
+                      A
+                    </span>
+                    <h2 className="font-heading text-base font-semibold text-ink">
+                      ArthAI Tutor · {MODE_LABELS[turn.mode]}
+                    </h2>
+                    {turn.foundInDocument ? (
+                      <Badge variant="success">
+                        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                        <span>Grounded in document</span>
+                      </Badge>
+                    ) : (
+                      <Badge variant="warning">Not in document</Badge>
+                    )}
+                    {turn.pageRefs.length > 0 && (
+                      <Badge variant="primary">
+                        Pages: {turn.pageRefs.join(", ")}
+                      </Badge>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="icon"
+                      disabled={audioLoadingId !== null && audioLoadingId !== turn.id}
+                      aria-label={
+                        audioLoadingId === turn.id
+                          ? "Loading audio"
+                          : audioPlayingId === turn.id
+                            ? "Pause answer audio"
+                            : "Listen to tutor answer"
+                      }
+                      aria-pressed={audioPlayingId === turn.id}
+                      onClick={() => void handleToggleAudio(turn)}
+                      className="h-9 w-9"
+                    >
+                      {audioLoadingId === turn.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      ) : audioPlayingId === turn.id ? (
+                        <Pause className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Volume2 className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={sending}
+                      className="h-9 px-3 text-xs"
+                      onClick={() => void askTutor(turn.question, "simpler")}
+                    >
+                      Explain more simply
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Part 1: From document (or honest notice if missing) */}
+                {turn.foundInDocument && turn.answer.fromDocument ? (
+                  <AnswerPartBlock part={turn.answer.fromDocument} />
+                ) : (
+                  <div className="rounded-control border border-warning/30 bg-warning-bg p-4 text-sm text-ink">
+                    {turn.answer.note ??
+                      "This question is not covered in your uploaded PDF."}
+                  </div>
+                )}
+
+                {/* Optional note when answer came from document */}
+                {turn.foundInDocument && turn.answer.note && (
+                  <div className="rounded-control border border-border-subtle bg-surface p-4">
+                    <h3 className="mb-1 text-xs font-semibold text-ink">
+                      Note
+                    </h3>
+                    <p className="text-xs leading-relaxed text-ink-muted">
+                      {turn.answer.note}
+                    </p>
+                  </div>
+                )}
+
+                {/* Part 2: General knowledge (no page numbers) */}
+                {turn.answer.generalKnowledge && (
+                  <div className="flex flex-col gap-3 rounded-control border border-border-subtle bg-surface/60 p-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="warning">
+                        General knowledge, not from your PDF
+                      </Badge>
+                    </div>
+                    <AnswerPartBlock part={turn.answer.generalKnowledge} />
+                  </div>
+                )}
+
+                {turn.answer.practiceQuestion && (
+                  <div className="rounded-control border border-border-subtle bg-surface p-4">
+                    <h3 className="mb-1 text-xs font-semibold text-ink">
+                      Practice Question
+                    </h3>
+                    <p className="text-sm text-ink">
+                      {turn.answer.practiceQuestion}
+                    </p>
+                  </div>
+                )}
+              </Card>
             </div>
           ))}
-        </div>
 
-        {initialAnswer.formula && (
-          <div className="rounded-control border border-border-subtle bg-surface px-4 py-3 font-mono text-xs text-ink">
-            {initialAnswer.formula}
-          </div>
-        )}
-
-        <div className="grid gap-4 md:grid-cols-2">
-          {initialAnswer.example && (
-            <div className="rounded-control border border-border-subtle bg-surface p-4">
-              <h3 className="mb-1 text-xs font-semibold text-primary">
-                Practical Example
-              </h3>
-              <p className="text-xs leading-relaxed text-ink-muted">
-                {initialAnswer.example}
-              </p>
-            </div>
-          )}
-          {initialAnswer.note && (
-            <div className="rounded-control border border-highlight bg-highlight p-4">
-              <h3 className="mb-1 text-xs font-semibold text-on-highlight">
-                Important Note
-              </h3>
-              <p className="text-xs leading-relaxed text-on-highlight">
-                {initialAnswer.note}
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* Interactive Understanding Check */}
-        <div className="flex flex-col gap-3 border-t border-border-subtle pt-5">
-          <div className="flex items-center gap-2">
-            <HelpCircle className="h-4 w-4 text-primary" aria-hidden="true" />
-            <h3 className="font-heading text-sm font-semibold text-ink">
-              Understanding Check
-            </h3>
-          </div>
-          <p className="text-sm text-ink-muted">{TUTOR_CHECK_QUESTION.prompt}</p>
-          <div className="grid gap-2.5 md:grid-cols-3">
-            {TUTOR_CHECK_QUESTION.options.map((option) => {
-              const isSelected = selectedChoice === option.label;
-              const toneClass = !isSelected
-                ? "border-border-subtle bg-surface text-ink hover:border-border-strong"
-                : option.correct
-                  ? "border-success bg-success-bg text-success"
-                  : "border-error bg-error-bg text-error";
-
-              return (
-                <button
-                  key={option.label}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => setSelectedChoice(option.label)}
-                  className={`flex items-center gap-2 rounded-control border px-3.5 py-2.5 text-left text-xs font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${toneClass}`}
-                >
-                  <span className="font-mono font-semibold">
-                    {option.label})
-                  </span>
-                  <span>{option.text}</span>
-                </button>
-              );
-            })}
-          </div>
-          {selectedOption && (
-            <p
-              role="status"
-              className={`flex items-center gap-1.5 text-xs font-medium ${
-                selectedOption.correct ? "text-success" : "text-error"
-              }`}
+          {errorMsg && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-control border border-error/30 bg-error-bg px-4 py-3 text-xs font-medium text-error"
             >
-              {selectedOption.correct && (
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              <span>{selectedOption.reason}</span>
-            </p>
-          )}
-        </div>
-      </Card>
-
-      {/* Follow-up turns */}
-      {extraTurns.map((turn) => (
-        <div key={turn.id} className="flex flex-col gap-3">
-          <div className="ml-auto max-w-2xl rounded-card bg-sidebar px-5 py-3 text-sm text-on-sidebar">
-            {turn.question}
-          </div>
-          <Card className="flex flex-col gap-3 p-5">
-            <div className="flex items-center gap-2">
-              <span
-                className="flex h-7 w-7 items-center justify-center rounded-control bg-primary font-heading text-xs font-bold text-white"
-                aria-hidden="true"
-              >
-                A
-              </span>
-              <h3 className="font-heading text-sm font-semibold text-ink">
-                ArthAI Tutor · {turn.answer.topic}
-              </h3>
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{errorMsg}</span>
             </div>
-            {turn.answer.sections?.map((sec) => (
-              <p key={sec.heading} className="text-sm text-ink-muted">
-                <strong className="text-ink">{sec.heading}:</strong> {sec.body}
+          )}
+
+          {/* Composer card */}
+          <Card className="flex flex-col gap-3 p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-ink-muted">Optional topic:</span>
+              <input
+                type="text"
+                value={topic}
+                onChange={(event) => setTopic(event.target.value)}
+                placeholder="e.g. ALU, Control Unit"
+                aria-label="Current study topic"
+                className="h-8 w-52 rounded-control border border-border-subtle bg-surface-muted px-2.5 text-xs text-ink placeholder:text-ink-muted focus:bg-card focus-visible:outline-2 focus-visible:outline-primary"
+              />
+            </div>
+
+            <form onSubmit={handleSubmit} className="flex items-end gap-2.5">
+              <textarea
+                ref={textareaRef}
+                value={composer}
+                onChange={(event) => setComposer(event.target.value)}
+                placeholder="Ask a question about your uploaded document..."
+                aria-label="Ask the AI Tutor"
+                maxLength={1000}
+                rows={2}
+                disabled={sending || transcribing}
+                className="min-h-[60px] flex-1 resize-y rounded-control border border-border-subtle bg-surface-muted px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:bg-card focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary disabled:opacity-60"
+              />
+              <Button
+                type="button"
+                variant={recording ? "navy" : "outline"}
+                disabled={sending || transcribing}
+                aria-label={
+                  recording
+                    ? "Stop recording"
+                    : transcribing
+                      ? "Transcribing voice question"
+                      : "Record voice question (up to 30 seconds)"
+                }
+                aria-pressed={recording}
+                onClick={() => {
+                  if (recording) {
+                    stopRecording();
+                  } else {
+                    void startRecording();
+                  }
+                }}
+                className={`h-11 px-3 ${
+                  recording
+                    ? "border-error bg-error text-white hover:bg-error/90"
+                    : ""
+                }`}
+              >
+                {transcribing ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : recording ? (
+                  <Square className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Mic className="h-4 w-4" aria-hidden="true" />
+                )}
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                loading={sending}
+                disabled={recording || transcribing}
+                className="h-11 px-4"
+              >
+                <span>{sending ? "Asking..." : "Send"}</span>
+                {!sending && <Send className="h-4 w-4" aria-hidden="true" />}
+              </Button>
+            </form>
+            {(recording || transcribing) && (
+              <p className="text-xs font-medium text-ink-muted">
+                {recording
+                  ? `Recording… 0:${String(recordSeconds).padStart(2, "0")} / 0:${MAX_RECORDING_SECONDS} (tap stop when done; review text before sending)`
+                  : "Transcribing your voice into the question box…"}
               </p>
-            ))}
-            {turn.answer.formula && (
-              <div className="rounded-control border border-border-subtle bg-surface px-3.5 py-2 font-mono text-xs text-ink">
-                {turn.answer.formula}
-              </div>
-            )}
-            {turn.answer.note && (
-              <p className="text-xs text-ink-muted">{turn.answer.note}</p>
             )}
           </Card>
-        </div>
-      ))}
-
-      {/* Composer card */}
-      <Card className="flex flex-col gap-3 p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-ink-muted">Suggested:</span>
-          {TUTOR_SUGGESTIONS.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              onClick={() => handleAsk(item.label, item.answer)}
-              className="rounded-full border border-border-subtle bg-surface-muted px-3 py-1 text-xs font-medium text-ink transition-colors duration-150 cursor-pointer hover:border-primary hover:bg-highlight hover:text-on-highlight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        <form onSubmit={handleSubmit} className="flex items-end gap-2.5">
-          <textarea
-            value={composer}
-            onChange={(event) => setComposer(event.target.value)}
-            placeholder="Ask a follow-up question about CPU Architecture, ALU, or Registers..."
-            aria-label="Ask the AI Tutor"
-            rows={2}
-            className="min-h-[60px] flex-1 resize-y rounded-control border border-border-subtle bg-surface-muted px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:bg-card focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
-          />
-          <Button type="submit" variant="primary" className="h-11 px-4">
-            <span>Send</span>
-            <Send className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </form>
-      </Card>
+        </>
+      )}
     </div>
   );
 }

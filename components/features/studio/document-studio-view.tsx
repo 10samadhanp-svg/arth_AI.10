@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  MessageSquare,
   Network,
   RotateCcw,
   Trash2,
@@ -292,6 +293,13 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href={`/tutor?documentId=${encodeURIComponent(doc.id)}&topic=${encodeURIComponent(doc.title)}`}
+              className="inline-flex h-10 items-center gap-1.5 rounded-control border border-border-subtle bg-card px-3.5 text-xs font-medium text-ink hover:border-border-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <MessageSquare className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+              <span>Ask AI</span>
+            </Link>
             {doc.originalFileUrl && (
               <Button
                 variant="outline"

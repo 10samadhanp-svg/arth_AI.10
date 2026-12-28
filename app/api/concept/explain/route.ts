@@ -5,7 +5,11 @@ import { ApiError, errorResponse } from "@/lib/api/errors";
 import { EXPLAIN_DAILY_LIMIT, bumpDailyUsage } from "@/lib/api/quota";
 import { parseJson } from "@/lib/api/validate";
 import { generateConceptExplanation } from "@/lib/ai/gemini";
-import { selectRelevantPages, type PageChunk } from "@/lib/ai/prompts";
+import {
+  CONCEPT_PROMPT_VERSION,
+  selectRelevantPages,
+  type PageChunk,
+} from "@/lib/ai/prompts";
 import {
   conceptExplainOutputSchema,
   conceptExplainRequestSchema,
@@ -19,6 +23,7 @@ function computeInputHash(params: {
   level: string;
 }): string {
   const normalized = [
+    CONCEPT_PROMPT_VERSION,
     params.userId,
     params.documentId ?? "",
     params.concept.trim().toLowerCase(),

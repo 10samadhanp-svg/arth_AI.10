@@ -1,0 +1,279 @@
+import { NextResponse } from "next/server";
+import { requireUser } from "@/lib/api/auth";
+import { ApiError, errorResponse } from "@/lib/api/errors";
+import { TUTOR_DAILY_LIMIT, bumpDailyUsage } from "@/lib/api/quota";
+import { parseJson } from "@/lib/api/validate";
+import {
+  generateTutorAnswer,
+  type TutorHistoryEntry,
+} from "@/lib/ai/gemini";
+import { retrieveDocumentContext } from "@/lib/ai/retrieval";
+import { tutorChatRequestSchema } from "@/lib/ai/schemas";
+
+function stripPageTags(text: string): string {
+  return text.replace(/\[\s*Page\s+\d+(?:\s*,\s*\d+)*\s*\]/gi, "").replace(/\s{2,}/g, " ").trim();
+}
+
+function cleanGeneralKnowledge<
+  T extends {
+    explanation: string;
+    steps: string[];
+    example: string | null;
+    takeaway: string | null;
+  } | null,
+>(part: T): T {
+  if (!part) return part;
+  return {
+    ...part,
+    explanation: stripPageTags(part.explanation),
+    steps: part.steps.map(stripPageTags).filter(Boolean),
+    example: part.example ? stripPageTags(part.example) : null,
+    takeaway: part.takeaway ? stripPageTags(part.takeaway) : null,
+  };
+}
+
+function extractMessageText(role: string, content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!content || typeof content !== "object") return "";
+  const obj = content as {
+    text?: string;
+    message?: string;
+    sections?: Array<{ heading?: string; body?: string }>;
+    fromDocument?: { explanation?: string | null } | null;
+    generalKnowledge?: { explanation?: string | null } | null;
+  };
+  if (role === "user") {
+    return typeof obj.text === "string"
+      ? obj.text
+      : typeof obj.message === "string"
+        ? obj.message
+        : "";
+  }
+  const newParts = [
+    obj.fromDocument?.explanation,
+    obj.generalKnowledge?.explanation,
+  ].filter((s): s is string => typeof s === "string" && s.trim().length > 0);
+  if (newParts.length > 0) {
+    return newParts.join(" ").slice(0, 600);
+  }
+  if (Array.isArray(obj.sections)) {
+    return obj.sections
+      .map((s) => [s.heading, s.body].filter(Boolean).join(": "))
+      .join(" ")
+      .slice(0, 600);
+  }
+  return typeof obj.text === "string" ? obj.text : "";
+}
+
+export async function POST(request: Request) {
+  try {
+    const { supabase, user } = await requireUser();
+    const body = await parseJson(request, tutorChatRequestSchema);
+
+    // Verify document ownership (404 for another user's document).
+    const { data: doc, error: docError } = await supabase
+      .from("documents")
+      .select("id, title")
+      .eq("id", body.documentId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (docError) {
+      console.error("Failed to verify document ownership:", docError);
+      throw new ApiError("SERVER", "Could not load document.", true);
+    }
+    if (!doc) {
+      throw new ApiError("NOT_FOUND", "Document not found.", false);
+    }
+
+    // Load or create conversation
+    let conversationId = body.conversationId ?? null;
+    let history: TutorHistoryEntry[] = [];
+
+    if (conversationId) {
+      const { data: conv } = await supabase
+        .from("conversations")
+        .select("id")
+        .eq("id", conversationId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (!conv) {
+        throw new ApiError("NOT_FOUND", "Conversation not found.", false);
+      }
+
+      const { data: pastRows } = await supabase
+        .from("messages")
+        .select("role, content, created_at")
+        .eq("conversation_id", conversationId)
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(6);
+
+      history = (pastRows ?? [])
+        .reverse()
+        .map((row): TutorHistoryEntry => {
+          const r: "user" | "assistant" =
+            row.role === "assistant" ? "assistant" : "user";
+          return {
+            role: r,
+            text: extractMessageText(r, row.content),
+          };
+        })
+        .filter((h) => h.text.trim().length > 0);
+    } else {
+      const title = (body.topic?.trim() || body.message).slice(0, 80);
+      const { data: created, error: convErr } = await supabase
+        .from("conversations")
+        .insert({
+          user_id: user.id,
+          document_id: body.documentId,
+          title,
+          language: body.language,
+        })
+        .select("id")
+        .single();
+
+      if (convErr || !created) {
+        console.error("Failed to create conversation:", convErr);
+        throw new ApiError("SERVER", "Could not start conversation.", true);
+      }
+      conversationId = created.id as string;
+    }
+
+    // Load document pages and retrieve relevant context
+    const { data: pageRows, error: pagesError } = await supabase
+      .from("document_pages")
+      .select("page_number, text")
+      .eq("document_id", body.documentId)
+      .eq("user_id", user.id)
+      .order("page_number", { ascending: true });
+
+    if (pagesError) {
+      console.error("Failed to read document pages:", pagesError);
+      throw new ApiError("SERVER", "Could not read document pages.", true);
+    }
+
+    const pages = (pageRows ?? []).map((p) => ({
+      pageNumber: p.page_number as number,
+      text: (p.text as string) ?? "",
+    }));
+    const validPageNumbers = new Set(pages.map((p) => p.pageNumber));
+    const recentTerms = history.map((h) => h.text).join(" ").slice(-400);
+
+    const retrieved = retrieveDocumentContext({
+      pages,
+      message: body.message,
+      topic: body.topic,
+      recentTerms,
+    });
+
+    // Include saved diagram analysis in diagram mode
+    let diagramJson: string | null = null;
+    if (body.mode === "diagram") {
+      const { data: diagrams } = await supabase
+        .from("diagrams")
+        .select("page_number, title, analysis")
+        .eq("document_id", body.documentId)
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(1);
+
+      if (diagrams && diagrams[0]?.analysis) {
+        diagramJson = JSON.stringify({
+          pageNumber: diagrams[0].page_number,
+          title: diagrams[0].title,
+          analysis: diagrams[0].analysis,
+        });
+      }
+    }
+
+    // Enforce 40 messages/day with bump_ai_usage (with fallback)
+    await bumpDailyUsage({
+      userId: user.id,
+      kind: "tutor_chat",
+      limit: TUTOR_DAILY_LIMIT,
+    });
+
+    const aiResult = await generateTutorAnswer({
+      message: body.message,
+      topic: body.topic,
+      language: body.language,
+      level: body.level,
+      mode: body.mode,
+      contextText: retrieved.contextText,
+      diagramJson,
+      history,
+    });
+
+    if (!aiResult.ok) {
+      if (aiResult.code === "AI_QUOTA") {
+        throw new ApiError("AI_QUOTA", aiResult.message, false);
+      }
+      if (aiResult.code === "NOT_CONFIGURED") {
+        throw new ApiError("SERVER", aiResult.message, false);
+      }
+      throw new ApiError("AI_BAD_OUTPUT", aiResult.message, true);
+    }
+
+    const cleanPageRefs = aiResult.data.foundInDocument
+      ? Array.from(
+          new Set(aiResult.data.pageRefs.filter((n) => validPageNumbers.has(n)))
+        ).sort((a, b) => a - b)
+      : [];
+
+    const fromDocument = aiResult.data.foundInDocument
+      ? aiResult.data.fromDocument
+      : null;
+    const generalKnowledge = cleanGeneralKnowledge(
+      aiResult.data.generalKnowledge
+    );
+
+    const answerPayload = {
+      fromDocument,
+      generalKnowledge,
+      note: aiResult.data.note,
+      practiceQuestion: aiResult.data.practiceQuestion,
+    };
+
+    // Save student question and tutor answer
+    await supabase.from("messages").insert({
+      conversation_id: conversationId,
+      user_id: user.id,
+      role: "user",
+      content: { text: body.message },
+      page_refs: [],
+    });
+
+    const { data: savedMsg, error: msgError } = await supabase
+      .from("messages")
+      .insert({
+        conversation_id: conversationId,
+        user_id: user.id,
+        role: "assistant",
+        content: {
+          ...answerPayload,
+          foundInDocument: aiResult.data.foundInDocument,
+        },
+        page_refs: cleanPageRefs,
+      })
+      .select("id")
+      .single();
+
+    if (msgError) {
+      console.error("Failed to save tutor message:", msgError);
+    }
+
+    return NextResponse.json({
+      conversationId,
+      messageId: (savedMsg?.id as string | undefined) ?? null,
+      answer: answerPayload,
+      fromDocument,
+      generalKnowledge,
+      pageRefs: cleanPageRefs,
+      foundInDocument: aiResult.data.foundInDocument,
+    });
+  } catch (error) {
+    return errorResponse(error);
+  }
+}

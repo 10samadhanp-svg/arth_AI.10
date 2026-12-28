@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  MessageSquare,
   RefreshCw,
   RotateCcw,
   Search,
@@ -347,6 +348,13 @@ export function DiagramExplorerView({
               className="h-10 w-56 rounded-control border border-border-subtle bg-surface-muted pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted focus:bg-card focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
             />
           </div>
+          <Link
+            href={`/tutor?documentId=${encodeURIComponent(documentId)}&topic=${encodeURIComponent(selected?.name ?? analysis.title)}&mode=diagram`}
+            className="inline-flex h-10 items-center gap-1.5 rounded-control border border-border-subtle bg-card px-3.5 text-xs font-medium text-ink hover:border-border-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <MessageSquare className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+            <span>Ask AI</span>
+          </Link>
           <Button
             variant="outline"
             loading={reanalyzing}
