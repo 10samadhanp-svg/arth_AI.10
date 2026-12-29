@@ -130,6 +130,10 @@ export interface TutorViewProps {
   initialLanguage?: SupportedLanguage;
   initialQuizId?: string;
   initialWeakTopics?: string[];
+  initialDiagramId?: string;
+  initialDiagramTitle?: string;
+  initialSelectedComponentId?: string;
+  initialSelectedComponentName?: string;
 }
 
 const MODE_LABELS: Record<TutorMode, string> = {
@@ -157,6 +161,10 @@ export function TutorView({
   initialLanguage,
   initialQuizId = "",
   initialWeakTopics = [],
+  initialDiagramId = "",
+  initialDiagramTitle = "",
+  initialSelectedComponentId = "",
+  initialSelectedComponentName = "",
 }: TutorViewProps) {
   const router = useRouter();
   const { t } = useI18n();
@@ -164,6 +172,10 @@ export function TutorView({
   const [docsLoaded, setDocsLoaded] = useState(false);
   const [documentId, setDocumentId] = useState(initialDocumentId);
   const [topic, setTopic] = useState(initialTopic);
+  const [diagramId, setDiagramId] = useState(initialDiagramId);
+  const [selectedComponentId, setSelectedComponentId] = useState(
+    initialSelectedComponentId
+  );
   const [language, setLanguage] = useState<SupportedLanguage>(
     initialLanguage ?? "en"
   );
@@ -648,6 +660,8 @@ export function TutorView({
         body: JSON.stringify({
           conversationId,
           documentId,
+          diagramId: diagramId || null,
+          selectedComponentId: selectedComponentId || null,
           quizId: quizId || null,
           topic: topic.trim() || null,
           message: trimmed,
@@ -801,6 +815,25 @@ export function TutorView({
                 {t("tutor.title")}
               </h1>
               {selectedDoc && <Badge variant="primary">{selectedDoc.title}</Badge>}
+              {diagramId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDiagramId("");
+                    setSelectedComponentId("");
+                  }}
+                  aria-label="Remove diagram context"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-highlight px-2.5 py-0.5 text-[11px] font-medium text-on-highlight cursor-pointer hover:border-primary"
+                >
+                  <span>
+                    Diagram: {initialDiagramTitle || "Linked"}
+                    {initialSelectedComponentName
+                      ? ` · ${initialSelectedComponentName}`
+                      : ""}
+                  </span>
+                  <span aria-hidden="true">×</span>
+                </button>
+              )}
               {topic && <Badge variant="neutral">Topic: {topic}</Badge>}
               {langMeta.beta && <Badge variant="warning">Beta language</Badge>}
             </div>

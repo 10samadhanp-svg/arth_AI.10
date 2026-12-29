@@ -202,9 +202,61 @@ export async function POST(request: Request) {
       recentTerms,
     });
 
-    // Include saved diagram analysis in diagram mode
+    // Include saved diagram analysis when diagramId is passed (server verifies ownership)
+    // OR fall back to latest diagram for the document in diagram mode.
     let diagramJson: string | null = null;
-    if (body.mode === "diagram") {
+    if (body.diagramId) {
+      const { data: diagramRow, error: diagErr } = await supabase
+        .from("diagrams")
+        .select("id, document_id, page_number, title, analysis")
+        .eq("id", body.diagramId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (diagErr) {
+        console.error("Failed to verify diagram ownership:", diagErr);
+        throw new ApiError("SERVER", "Could not load diagram context.", true);
+      }
+      if (!diagramRow) {
+        throw new ApiError("NOT_FOUND", "Diagram not found.", false);
+      }
+
+      const rawAnalysis = diagramRow.analysis as {
+        description?: string;
+        components?: Array<{
+          id: string;
+          name: string;
+          kind?: string;
+          explanation?: string;
+          confidence?: string;
+        }>;
+        connections?: Array<{
+          from: string;
+          to: string;
+          label?: string;
+          direction?: string;
+        }>;
+      } | null;
+
+      const selectedId = body.selectedComponentId?.trim() || null;
+      const focusedComponent = selectedId
+        ? rawAnalysis?.components?.find((c) => c.id === selectedId) ?? null
+        : null;
+      const focusedConnections = selectedId
+        ? (rawAnalysis?.connections ?? []).filter(
+            (c) => c.from === selectedId || c.to === selectedId
+          )
+        : [];
+
+      diagramJson = JSON.stringify({
+        diagramId: diagramRow.id,
+        pageNumber: diagramRow.page_number,
+        title: diagramRow.title,
+        selectedComponent: focusedComponent,
+        selectedComponentConnections: focusedConnections,
+        analysis: rawAnalysis,
+      });
+    } else if (body.mode === "diagram") {
       const { data: diagrams } = await supabase
         .from("diagrams")
         .select("page_number, title, analysis")

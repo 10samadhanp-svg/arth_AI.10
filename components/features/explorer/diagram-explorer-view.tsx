@@ -64,6 +64,7 @@ export function DiagramExplorerView({
   const [stepIndex, setStepIndex] = useState<number>(-1);
   const [zoom, setZoom] = useState(100);
   const [query, setQuery] = useState("");
+  const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set());
   const [announcement, setAnnouncement] = useState("");
   const [imgSize, setImgSize] = useState({ width: 1000, height: 700 });
 
@@ -76,9 +77,19 @@ export function DiagramExplorerView({
   // Draw largest boxes first so smaller boxes sit on top and remain clickable.
   const orderedComponents = useMemo(
     () =>
-      [...analysis.components].sort((a, b) => bboxArea(b) - bboxArea(a)),
-    [analysis.components]
+      [...analysis.components]
+        .filter((c) => !hiddenIds.has(c.id))
+        .sort((a, b) => bboxArea(b) - bboxArea(a)),
+    [analysis.components, hiddenIds]
   );
+
+  const visibleComponents = useMemo(
+    () => analysis.components.filter((c) => !hiddenIds.has(c.id)),
+    [analysis.components, hiddenIds]
+  );
+  const selectedVisibleIndex = selectedId
+    ? visibleComponents.findIndex((c) => c.id === selectedId)
+    : -1;
 
   const selected = selectedId ? componentById.get(selectedId) ?? null : null;
   const activeStep =
@@ -359,11 +370,13 @@ export function DiagramExplorerView({
             label={t("common.save")}
           />
           <Link
-            href={`/tutor?documentId=${encodeURIComponent(documentId)}&topic=${encodeURIComponent(selected?.name ?? analysis.title)}&mode=diagram`}
+            href={`/tutor?documentId=${encodeURIComponent(documentId)}&diagramId=${encodeURIComponent(diagramId)}${selected ? `&componentId=${encodeURIComponent(selected.id)}` : ""}&mode=diagram`}
             className="inline-flex h-10 items-center gap-1.5 rounded-control border border-border-subtle bg-card px-3.5 text-xs font-medium text-ink hover:border-border-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <MessageSquare className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
-            <span>{t("common.askAi")}</span>
+            <span>
+              {selected ? `${t("common.askAi")}: ${selected.name}` : t("common.askAi")}
+            </span>
           </Link>
           <Button
             variant="outline"
@@ -679,6 +692,60 @@ export function DiagramExplorerView({
                 <p className="text-sm leading-relaxed text-ink-muted">
                   {selected.explanation || "No explanation available."}
                 </p>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  <Button
+                    variant="outline"
+                    disabled={visibleComponents.length <= 1}
+                    onClick={() => {
+                      const prevIdx =
+                        selectedVisibleIndex <= 0
+                          ? visibleComponents.length - 1
+                          : selectedVisibleIndex - 1;
+                      const prev = visibleComponents[prevIdx];
+                      if (prev) selectComponent(prev.id);
+                    }}
+                    className="h-8 px-2.5 text-xs"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Prev part</span>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={visibleComponents.length <= 1}
+                    onClick={() => {
+                      const nextIdx =
+                        (selectedVisibleIndex + 1) % visibleComponents.length;
+                      const next = visibleComponents[nextIdx];
+                      if (next) selectComponent(next.id);
+                    }}
+                    className="h-8 px-2.5 text-xs"
+                  >
+                    <span>Next part</span>
+                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const idToHide = selected.id;
+                      setHiddenIds((prev) => new Set(prev).add(idToHide));
+                      const fallback = visibleComponents.find((c) => c.id !== idToHide);
+                      setSelectedId(fallback?.id ?? null);
+                      setAnnouncement(`Hidden box for ${selected.name}.`);
+                    }}
+                    className="ml-auto text-[11px] font-medium text-ink-muted underline-offset-2 hover:text-error hover:underline cursor-pointer"
+                  >
+                    Hide wrong box
+                  </button>
+                </div>
+                {hiddenIds.size > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setHiddenIds(new Set())}
+                    className="self-start text-[11px] font-medium text-primary hover:underline cursor-pointer"
+                  >
+                    Restore hidden boxes ({hiddenIds.size})
+                  </button>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -779,8 +846,9 @@ export function DiagramExplorerView({
                   aria-hidden="true"
                 />
                 <span>
-                  AI-detected boxes and links may be wrong. Always verify
-                  against the original diagram.
+                  {selected.confidence === "low"
+                    ? "Low confidence detection: this box or label may be inaccurate. Treat AI confidence as a hint, not proof, and verify against the image."
+                    : "AI-detected boxes and links may be wrong. Always verify against the original diagram."}
                 </span>
               </div>
             </>

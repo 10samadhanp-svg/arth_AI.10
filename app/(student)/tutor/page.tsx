@@ -21,6 +21,8 @@ async function TutorLoader({
     topic?: string;
     mode?: string;
     quizId?: string;
+    diagramId?: string;
+    componentId?: string;
   }>;
 }) {
   const params = await searchParams;
@@ -34,6 +36,42 @@ async function TutorLoader({
   let initialLanguage: SupportedLanguage | undefined;
   let initialQuizId = "";
   let initialWeakTopics: string[] = [];
+  let initialDiagramId = "";
+  let initialDiagramTitle = "";
+  let initialSelectedComponentId = "";
+  let initialSelectedComponentName = "";
+
+  if (params.diagramId && uuidSchema.safeParse(params.diagramId).success) {
+    const supabase = await createClient();
+    const userRes = supabase ? await supabase.auth.getUser() : null;
+    const user = userRes?.data?.user;
+    if (user && supabase) {
+      const { data: diag } = await supabase
+        .from("diagrams")
+        .select("id, document_id, title, analysis")
+        .eq("id", params.diagramId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (diag) {
+        initialDiagramId = diag.id as string;
+        initialDiagramTitle = (diag.title as string) || "Diagram";
+        initialDocumentId = (diag.document_id as string) || initialDocumentId;
+        const comps = (
+          diag.analysis as { components?: Array<{ id: string; name: string }> } | null
+        )?.components;
+        const match =
+          params.componentId && Array.isArray(comps)
+            ? comps.find((c) => c.id === params.componentId)
+            : undefined;
+        if (match) {
+          initialSelectedComponentId = match.id;
+          initialSelectedComponentName = match.name;
+          if (!initialTopic) initialTopic = match.name;
+        }
+      }
+    }
+  }
 
   if (params.quizId && uuidSchema.safeParse(params.quizId).success) {
     const supabase = await createClient();
@@ -77,6 +115,10 @@ async function TutorLoader({
       initialLanguage={initialLanguage}
       initialQuizId={initialQuizId}
       initialWeakTopics={initialWeakTopics}
+      initialDiagramId={initialDiagramId}
+      initialDiagramTitle={initialDiagramTitle}
+      initialSelectedComponentId={initialSelectedComponentId}
+      initialSelectedComponentName={initialSelectedComponentName}
     />
   );
 }
@@ -89,6 +131,8 @@ export default function TutorPage({
     topic?: string;
     mode?: string;
     quizId?: string;
+    diagramId?: string;
+    componentId?: string;
   }>;
 }) {
   return (
