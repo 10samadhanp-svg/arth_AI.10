@@ -65,11 +65,19 @@ function getTermPositions(count: number): Array<{ x: number; y: number }> {
   }));
 }
 
-export function ConceptBridgeView() {
+export interface ConceptBridgeViewProps {
+  initialConcept?: string;
+  initialDocumentId?: string;
+}
+
+export function ConceptBridgeView({
+  initialConcept = "",
+  initialDocumentId = "",
+}: ConceptBridgeViewProps) {
   const { t } = useI18n();
   const [docs, setDocs] = useState<DocumentOption[]>([]);
-  const [documentId, setDocumentId] = useState<string>("");
-  const [conceptInput, setConceptInput] = useState("");
+  const [documentId, setDocumentId] = useState<string>(initialDocumentId);
+  const [conceptInput, setConceptInput] = useState(initialConcept);
   const [language, setLanguage] = useState<SupportedLanguage>("mr");
   const [active, setActive] = useState<ExplanationViewData | null>(null);
   const [selectedTermIndex, setSelectedTermIndex] = useState(0);

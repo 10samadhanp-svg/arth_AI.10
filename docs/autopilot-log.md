@@ -43,3 +43,42 @@ Order requested: `11, 19, 16, 17, 18, 12, 20, 14, 15`
 **Untested:**
 - Live Supabase/Gemini end-to-end timings (not measured with live network calls inside autopilot).
 - Live two-user RLS verification.
+
+---
+
+## Stage 19: Spatial Diagram Narration with AI Tutor
+
+**Status:** DONE — committed on `autopilot` (`8ca6ee5`; `diagram.test.mjs`, `lint`, `tsc --noEmit`, `build` passed)
+**Built:**
+- `docs/spatial-plan.md` documenting reused components, schema, ID-only context transfer, and demo script.
+- Server-verified context transfer (`diagramId` + `selectedComponentId`) in `lib/ai/schemas.ts`, `app/api/tutor/chat/route.ts`, and `app/(student)/tutor/page.tsx` (`404` if another student's diagram ID is sent).
+- Removable diagram context chip in `components/features/tutor/tutor-view.tsx`.
+- Prev part / Next part buttons, Hide wrong box (+ restore), low-confidence uncertainty callout, and "Ask AI: `<component>`" link in `components/features/explorer/diagram-explorer-view.tsx`.
+- No database migration required; existing saved diagrams keep working.
+
+**Manual tests required:**
+- Open a CPU diagram in `/explorer/[diagramId]`, select ALU, click Ask AI, verify context chip appears in `/tutor`, and ask about how ALU works with Control Unit.
+- Confirm another user's `diagramId` returns 404.
+- Test keyboard navigation and touch at 390px width.
+
+**Untested:**
+- Live Gemini answers using injected diagram component context across all 5 languages.
+
+---
+
+## Stage 16: Learn from quiz mistakes
+
+**Status:** DONE — committed on `autopilot` (`topics.test.mjs`, `lint`, `tsc --noEmit`, `build` passed)
+**Built:**
+- `lib/learning/topics.ts` — pure weak-topic rule (`weak` if missed on latest attempt or failed with wrong answers; `learned` only on passing quiz `>= 60%` with zero wrong on that topic), `Asia/Kolkata` day helper, and 1/3/7-day spaced revision intervals.
+- `tests/topics.test.mjs` — unit tests for IST midnight rollover, weak/learned rules, and 1/3/7-day intervals.
+- `POST /api/diagram/generate` (`app/api/diagram/generate/route.ts` + `generateConceptDiagramFromText` in `lib/ai/gemini.ts`) — generates structured nodes/links diagram strictly from the student's uploaded document text on demand, labelled `AI-generated`.
+- Updated `app/(student)/concept-bridge/page.tsx` and `components/features/concept-bridge/concept-bridge-view.tsx` to accept `?concept=&documentId=`.
+- Updated `components/features/quiz/quiz-view.tsx` to show **Explain**, **Concept Bridge**, **View diagram**, and **AI diagram** buttons per weak topic, plus inline `AI-generated` diagram viewer.
+- No database migration required.
+
+**Manual tests required:**
+- Submit a quiz with at least 1 wrong answer, verify Explain / Concept Bridge / View diagram / AI diagram actions work and generated diagram stays grounded in your PDF.
+
+**Untested:**
+- Live Gemini output quality for `POST /api/diagram/generate`.

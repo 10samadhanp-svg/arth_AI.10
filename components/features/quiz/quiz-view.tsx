@@ -7,7 +7,9 @@ import {
   AlertCircle,
   CheckCircle2,
   ClipboardCheck,
+  GitFork,
   MessageSquare,
+  Network,
   RotateCcw,
   Sparkles,
   XCircle,
@@ -46,6 +48,13 @@ interface SubmitResultState {
   allCorrect: boolean;
 }
 
+interface GeneratedDiagramState {
+  title: string;
+  nodes: Array<{ id: string; label: string; detail: string }>;
+  links: Array<{ from: string; to: string; label: string }>;
+  aiGenerated: boolean;
+}
+
 export function QuizView({
   quizId,
   documentId,
@@ -61,6 +70,9 @@ export function QuizView({
   const [selected, setSelected] = useState<Record<number, number>>({});
   const [submitting, setSubmitting] = useState(false);
   const [generatingNext, setGeneratingNext] = useState(false);
+  const [generatingDiagram, setGeneratingDiagram] = useState(false);
+  const [generatedDiagram, setGeneratedDiagram] =
+    useState<GeneratedDiagramState | null>(null);
   const [result, setResult] = useState<SubmitResultState | null>(null);
   const [attempts, setAttempts] = useState(initialAttempts);
   const [lastScore, setLastScore] = useState<number | null>(initialLastScore);
@@ -200,6 +212,44 @@ export function QuizView({
       setAnnouncement(`Error: ${msg}`);
     } finally {
       setGeneratingNext(false);
+    }
+  };
+
+  const handleGenerateWeakDiagram = async (targetTopic: string) => {
+    if (generatingDiagram) return;
+    setGeneratingDiagram(true);
+    setErrorMsg(null);
+    setAnnouncement(`Generating concept diagram for ${targetTopic}...`);
+    try {
+      const res = await fetch("/api/diagram/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          documentId,
+          topic: targetTopic,
+          language,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as GeneratedDiagramState & {
+        error?: { message?: string };
+      };
+      if (!res.ok || !Array.isArray(json.nodes)) {
+        const msg =
+          json.error?.message ?? "Could not generate concept diagram right now.";
+        setErrorMsg(msg);
+        return;
+      }
+      setGeneratedDiagram({
+        title: json.title,
+        nodes: json.nodes,
+        links: Array.isArray(json.links) ? json.links : [],
+        aiGenerated: true,
+      });
+      setAnnouncement(`AI-generated diagram ready for ${targetTopic}.`);
+    } catch {
+      setErrorMsg("Network error while generating diagram.");
+    } finally {
+      setGeneratingDiagram(false);
     }
   };
 
@@ -358,29 +408,109 @@ export function QuizView({
           </div>
 
           {!result.allCorrect && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-border-subtle bg-card p-4">
-              <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-3 rounded-control border border-border-subtle bg-card p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-heading text-sm font-semibold text-ink">
                   {t("quiz.topicsToRevise")}
                 </h2>
-                <div className="flex flex-wrap gap-1.5">
-                  {(result.weakConcepts.length > 0
-                    ? result.weakConcepts
-                    : [topic]
-                  ).map((concept) => (
-                    <Badge key={concept} variant="warning">
-                      {concept}
-                    </Badge>
-                  ))}
-                </div>
+                <Link
+                  href={`/tutor?quizId=${encodeURIComponent(quizId)}`}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-control bg-primary px-3.5 text-xs font-medium text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t("quiz.explainWeak")}</span>
+                </Link>
               </div>
-              <Link
-                href={`/tutor?quizId=${encodeURIComponent(quizId)}`}
-                className="inline-flex h-10 items-center gap-1.5 rounded-control bg-primary px-4 text-xs font-medium text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
-                <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{t("quiz.explainWeak")}</span>
-              </Link>
+              <div className="flex flex-col gap-2">
+                {(result.weakConcepts.length > 0
+                  ? result.weakConcepts
+                  : [topic]
+                ).map((concept) => (
+                  <div
+                    key={concept}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-border-subtle bg-surface px-3 py-2"
+                  >
+                    <Badge variant="warning">{concept}</Badge>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Link
+                        href={`/tutor?quizId=${encodeURIComponent(quizId)}&topic=${encodeURIComponent(concept)}`}
+                        className="inline-flex h-8 items-center gap-1 rounded-badge border border-border-subtle bg-card px-2.5 text-[11px] font-medium text-ink hover:border-primary"
+                      >
+                        <MessageSquare className="h-3 w-3 text-ink-muted" aria-hidden="true" />
+                        <span>Explain</span>
+                      </Link>
+                      <Link
+                        href={`/concept-bridge?concept=${encodeURIComponent(concept)}&documentId=${encodeURIComponent(documentId)}`}
+                        className="inline-flex h-8 items-center gap-1 rounded-badge border border-border-subtle bg-card px-2.5 text-[11px] font-medium text-ink hover:border-primary"
+                      >
+                        <GitFork className="h-3 w-3 text-ink-muted" aria-hidden="true" />
+                        <span>Concept Bridge</span>
+                      </Link>
+                      <Link
+                        href={`/studio/${encodeURIComponent(documentId)}`}
+                        className="inline-flex h-8 items-center gap-1 rounded-badge border border-border-subtle bg-card px-2.5 text-[11px] font-medium text-ink hover:border-primary"
+                      >
+                        <Network className="h-3 w-3 text-ink-muted" aria-hidden="true" />
+                        <span>View diagram</span>
+                      </Link>
+                      <Button
+                        variant="outline"
+                        loading={generatingDiagram}
+                        disabled={generatingDiagram}
+                        onClick={() => void handleGenerateWeakDiagram(concept)}
+                        className="h-8 px-2.5 text-[11px]"
+                      >
+                        <span>
+                          {generatingDiagram ? "Generating..." : "AI diagram"}
+                        </span>
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {generatedDiagram && (
+                <div className="rounded-control border border-navy-border bg-sidebar p-4 text-on-sidebar">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-heading text-sm font-semibold text-white">
+                      {generatedDiagram.title}
+                    </h3>
+                    <Badge variant="warning">AI-generated</Badge>
+                  </div>
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    {generatedDiagram.nodes.map((node) => (
+                      <div
+                        key={node.id}
+                        className="rounded-control border border-navy-border bg-navy-surface p-3"
+                      >
+                        <p className="font-mono text-xs font-semibold text-white">
+                          {node.label}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-sidebar-muted">
+                          {node.detail}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                  {generatedDiagram.links.length > 0 && (
+                    <ul className="mt-3 space-y-1 border-t border-navy-border/70 pt-2.5 text-[11px] text-sidebar-muted">
+                      {generatedDiagram.links.map((link, idx) => {
+                        const fromLabel =
+                          generatedDiagram.nodes.find((n) => n.id === link.from)
+                            ?.label ?? link.from;
+                        const toLabel =
+                          generatedDiagram.nodes.find((n) => n.id === link.to)
+                            ?.label ?? link.to;
+                        return (
+                          <li key={idx}>
+                            {fromLabel} → {toLabel}
+                            {link.label ? `: ${link.label}` : ""}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </Card>
