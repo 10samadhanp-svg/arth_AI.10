@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Bookmark, Check } from "lucide-react";
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui";
 import type { BundleItemType } from "@/lib/bundles/snapshot";
 
@@ -20,12 +21,13 @@ export function SaveBundleButton({
   itemType,
   sourceId,
   title,
-  label = "Save to Library",
+  label,
   disabled = false,
   className = "",
   onSaved,
   onError,
 }: SaveBundleButtonProps) {
+  const { t } = useI18n();
   const [saving, setSaving] = useState(false);
   const [savedState, setSavedState] = useState<"idle" | "saved" | "exists">(
     "idle"
@@ -77,12 +79,12 @@ export function SaveBundleButton({
   };
 
   const buttonText = saving
-    ? "Saving..."
+    ? t("common.saving")
     : savedState === "exists"
-      ? "Already saved"
+      ? t("common.alreadySaved")
       : savedState === "saved"
-        ? "Saved"
-        : label;
+        ? t("common.saved")
+        : (label ?? t("common.saveToLibrary"));
 
   return (
     <div className="inline-flex flex-col items-start gap-1">

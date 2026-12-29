@@ -14,6 +14,7 @@ import {
   Upload,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout";
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { Badge, Button, Card, ProgressBar } from "@/components/ui";
 import {
   uploadAndProcessDocument,
@@ -38,6 +39,7 @@ export interface DashboardViewProps {
 
 export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
   const router = useRouter();
+  const { t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -186,9 +188,9 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <PageHeader
-        title={`Welcome back, ${firstName}`}
-        badge="Computer Engineering"
-        subtitle="Upload your lecture notes, diagrams, and textbook pages to learn in your preferred language."
+        title={`${t("dashboard.welcome")}, ${firstName}`}
+        badge={t("dashboard.badge")}
+        subtitle={t("dashboard.subtitle")}
       />
 
       {/* Flagship dark hero card */}
@@ -196,16 +198,15 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] lg:items-center">
           <div className="flex flex-col gap-4">
             <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-sidebar-muted">
-              Visual Study Upload
+              {t("dashboard.heroEyebrow")}
             </p>
             <h2 className="font-heading text-3xl font-semibold leading-tight tracking-tight text-white sm:text-[34px]">
-              See the Diagram.
+              {t("dashboard.heroTitleLine1")}
               <br />
-              Understand the Concept.
+              {t("dashboard.heroTitleLine2")}
             </h2>
             <p className="max-w-md text-sm leading-relaxed text-sidebar-muted">
-              Upload a PDF, JPG, or PNG diagram to extract pages and text,
-              explore clickable diagrams, ask the AI Tutor, and take quizzes.
+              {t("dashboard.heroSubtitle")}
             </p>
 
             {/* Upload dropzone */}
@@ -231,11 +232,11 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
               <div className="flex flex-col gap-1">
                 <p className="text-sm font-medium text-on-sidebar">
                   {selectedFile
-                    ? `Selected: ${selectedFile.name}`
-                    : "Drag & drop your PDF, JPG, or PNG diagram"}
+                    ? `${t("dashboard.dropzoneSelected")}: ${selectedFile.name}`
+                    : t("dashboard.dropzoneIdle")}
                 </p>
                 <p className="text-xs text-sidebar-muted">
-                  PDF, JPG, PNG · Max 15 MB · First 20 PDF pages processed
+                  {t("dashboard.dropzoneRules")}
                 </p>
               </div>
 
@@ -259,7 +260,7 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Browse Files</span>
+                  <span>{t("dashboard.browseFiles")}</span>
                 </Button>
 
                 <div
@@ -339,8 +340,8 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
                 <span>
                   {selectedFile
-                    ? "Upload & Open Studio"
-                    : "Select a File to Upload"}
+                    ? t("dashboard.uploadAndOpen")
+                    : t("dashboard.selectFileCta")}
                 </span>
               </Button>
               {errorMsg && selectedFile && !processing && (
@@ -350,36 +351,36 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
                   className="h-11 border-navy-border bg-navy-surface px-4 text-on-sidebar hover:bg-navy-surface/80"
                 >
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                  <span>Retry</span>
+                  <span>{t("common.retry")}</span>
                 </Button>
               )}
             </div>
 
             <p className="text-[11px] text-sidebar-muted">
-              Free-tier AI notice: avoid uploading private or personal documents.
+              {t("dashboard.privacyNotice")}
             </p>
           </div>
 
           {/* Right: concise real workflow overview */}
           <div className="flex flex-col gap-3 rounded-card border border-navy-border bg-navy-surface/70 p-5">
             <p className="font-heading text-sm font-semibold text-on-sidebar">
-              How ArthAI Works
+              {t("dashboard.howItWorks")}
             </p>
             {[
               {
                 step: "1",
-                title: "Upload your notes",
-                text: "Drop any PDF, JPG, or PNG (up to 15 MB). Pages and text are extracted and saved privately.",
+                title: t("dashboard.step1Title"),
+                text: t("dashboard.step1Text"),
               },
               {
                 step: "2",
-                title: "Explore & ask in your language",
-                text: "Analyze diagrams, simplify concepts in English, Marathi, Hindi, Gujarati, or Kannada, and ask the AI Tutor.",
+                title: t("dashboard.step2Title"),
+                text: t("dashboard.step2Text"),
               },
               {
                 step: "3",
-                title: "Quiz, listen & study offline",
-                text: "Test yourself with 5-question quizzes, listen to answers, and download bundles to /offline.",
+                title: t("dashboard.step3Title"),
+                text: t("dashboard.step3Text"),
               },
             ].map((item) => (
               <div
@@ -407,10 +408,10 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
       <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-heading text-lg font-semibold text-ink">
-            Explore Learning Workspaces
+            {t("dashboard.exploreWorkspaces")}
           </h2>
           <p className="text-xs text-ink-muted">
-            Jump into your uploaded documents and saved diagrams
+            {t("dashboard.exploreSubtitle")}
           </p>
         </div>
 
@@ -424,18 +425,17 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
             </span>
             <div className="flex flex-col gap-1">
               <h3 className="font-heading text-base font-semibold text-ink">
-                Visual Studio
+                {t("nav.studio")}
               </h3>
               <p className="text-sm leading-relaxed text-ink-muted">
-                Browse your uploaded documents, inspect extracted pages, ask the
-                AI Tutor, and launch Diagram Explorer or Quizzes.
+                {t("dashboard.studioCardDesc")}
               </p>
             </div>
             <Link
               href="/studio"
               className="mt-auto inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:text-primary-hover hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              <span>Open Visual Studio</span>
+              <span>{t("dashboard.openStudio")}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </Card>
@@ -449,18 +449,17 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
             </span>
             <div className="flex flex-col gap-1">
               <h3 className="font-heading text-base font-semibold text-ink">
-                Interactive Diagram Explorer
+                {t("nav.explorer")}
               </h3>
               <p className="text-sm leading-relaxed text-ink-muted">
-                Open your analyzed diagrams to click components, trace arrows,
-                step through narration, and ask AI about specific blocks.
+                {t("dashboard.explorerCardDesc")}
               </p>
             </div>
             <Link
               href="/explorer"
               className="mt-auto inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:text-primary-hover hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              <span>Open Diagram Explorer</span>
+              <span>{t("dashboard.openExplorer")}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </Card>
@@ -472,14 +471,14 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <h2 className="font-heading text-lg font-semibold text-ink">
-              Continue Learning
+              {t("dashboard.continueLearning")}
             </h2>
           </div>
           <Link
             href="/library"
             className="text-xs font-medium text-primary hover:text-primary-hover hover:underline"
           >
-            View My Library
+            {t("dashboard.viewLibrary")}
           </Link>
         </div>
 
@@ -496,11 +495,10 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
           <Card className="flex flex-col items-center gap-2.5 py-10 text-center">
             <BookOpen className="h-6 w-6 text-ink-muted" aria-hidden="true" />
             <p className="font-heading text-base font-semibold text-ink">
-              Nothing saved yet
+              {t("dashboard.nothingSavedTitle")}
             </p>
             <p className="max-w-md text-xs text-ink-muted">
-              Upload a PDF or diagram above to start studying. Your recent
-              documents and saved library items will appear here.
+              {t("dashboard.nothingSavedText")}
             </p>
           </Card>
         ) : (
@@ -527,7 +525,9 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
                     href={item.href}
                     className="font-medium text-primary hover:text-primary-hover hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
-                    {item.actionLabel}
+                    {item.actionLabel === "Resume"
+                      ? t("dashboard.resume")
+                      : t("common.open")}
                   </Link>
                 </div>
               </Card>

@@ -1,0 +1,347 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { AlertCircle, CheckCircle2, Settings as SettingsIcon } from "lucide-react";
+import { useI18n } from "@/components/i18n/i18n-provider";
+import { Badge, Button, Card, Select, TextField } from "@/components/ui";
+import {
+  LANGUAGE_LABELS,
+  SUPPORTED_LANGUAGES,
+  type SupportedLanguage,
+} from "@/lib/ai/schemas";
+import {
+  UI_LANGUAGE_LABELS,
+  UI_LANGUAGES,
+  type UiLanguage,
+} from "@/lib/i18n";
+
+const BRANCH_OPTIONS = [
+  { value: "Computer Engineering", label: "Computer Engineering" },
+  { value: "Information Technology", label: "Information Technology" },
+  {
+    value: "Electronics & Telecommunication (ECE)",
+    label: "Electronics & Telecommunication (ECE)",
+  },
+  { value: "Electrical Engineering", label: "Electrical Engineering" },
+  { value: "Mechanical Engineering", label: "Mechanical Engineering" },
+  { value: "Civil Engineering", label: "Civil Engineering" },
+  { value: "Other", label: "Other" },
+];
+
+const SEMESTER_OPTIONS = [
+  { value: "", label: "Select semester / level" },
+  { value: "Semester 1", label: "Undergraduate · Semester 1" },
+  { value: "Semester 2", label: "Undergraduate · Semester 2" },
+  { value: "Semester 3", label: "Undergraduate · Semester 3" },
+  { value: "Semester 4", label: "Undergraduate · Semester 4" },
+  { value: "Semester 5", label: "Undergraduate · Semester 5" },
+  { value: "Semester 6", label: "Undergraduate · Semester 6" },
+  { value: "Semester 7", label: "Undergraduate · Semester 7" },
+  { value: "Semester 8", label: "Undergraduate · Semester 8" },
+  { value: "Diploma / Other", label: "Diploma / Other" },
+];
+
+const LANGUAGE_OPTIONS = SUPPORTED_LANGUAGES.map((code) => {
+  const meta = LANGUAGE_LABELS[code];
+  return {
+    value: code,
+    label: meta.beta ? `${meta.native} — Beta` : meta.native,
+  };
+});
+
+const UI_LANGUAGE_OPTIONS = UI_LANGUAGES.map((code) => ({
+  value: code,
+  label: UI_LANGUAGE_LABELS[code],
+}));
+
+interface ProfilePayload {
+  fullName: string;
+  institution: string;
+  branch: string;
+  semester: string;
+  preferredLanguage: SupportedLanguage;
+  uiLanguage?: UiLanguage;
+  uiLanguageDbSaved?: boolean;
+  role: string;
+  email: string;
+}
+
+export function SettingsView() {
+  const router = useRouter();
+  const { uiLanguage: activeUiLang, setUiLanguage, t } = useI18n();
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [fullName, setFullName] = useState("");
+  const [institution, setInstitution] = useState("");
+  const [branch, setBranch] = useState("Computer Engineering");
+  const [semester, setSemester] = useState("");
+  const [preferredLanguage, setPreferredLanguage] =
+    useState<SupportedLanguage>("en");
+  const [uiLanguage, setSelectedUiLanguage] = useState<UiLanguage>(activeUiLang);
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState("student");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [savedMsg, setSavedMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/profile")
+      .then(async (res) => {
+        const json = (await res.json().catch(() => ({}))) as ProfilePayload & {
+          error?: { message?: string };
+        };
+        if (!res.ok) {
+          throw new Error(json.error?.message ?? "Could not load your profile.");
+        }
+        return json;
+      })
+      .then((profile) => {
+        if (!active) return;
+        setFullName(profile.fullName ?? "");
+        setInstitution(profile.institution ?? "");
+        setBranch(profile.branch || "Computer Engineering");
+        setSemester(profile.semester ?? "");
+        setPreferredLanguage(profile.preferredLanguage ?? "en");
+        if (profile.uiLanguage) {
+          setSelectedUiLanguage(profile.uiLanguage);
+        }
+        setEmail(profile.email ?? "");
+        setRole(profile.role ?? "student");
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setErrorMsg(
+            err instanceof Error ? err.message : "Could not load your profile."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setErrorMsg(null);
+    setSavedMsg(null);
+
+    const trimmedName = fullName.trim();
+    if (trimmedName.length < 2) {
+      setErrorMsg(t("settings.nameValidation"));
+      return;
+    }
+
+    setSaving(true);
+    setUiLanguage(uiLanguage);
+    try {
+      const res = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: trimmedName,
+          institution: institution.trim() || null,
+          branch: branch.trim() || null,
+          semester: semester.trim() || null,
+          preferredLanguage,
+          uiLanguage,
+        }),
+      });
+
+      const json = (await res.json().catch(() => ({}))) as ProfilePayload & {
+        error?: { message?: string };
+      };
+
+      if (!res.ok) {
+        setErrorMsg(json.error?.message ?? t("settings.saveError"));
+        return;
+      }
+
+      setFullName(json.fullName ?? trimmedName);
+      setInstitution(json.institution ?? "");
+      setBranch(json.branch ?? branch);
+      setSemester(json.semester ?? "");
+      setPreferredLanguage(json.preferredLanguage ?? preferredLanguage);
+      if (json.uiLanguage) {
+        setSelectedUiLanguage(json.uiLanguage);
+        setUiLanguage(json.uiLanguage);
+      }
+      setSavedMsg(
+        json.uiLanguageDbSaved === false
+          ? t("settings.savedCookieOnly")
+          : t("settings.savedMessage")
+      );
+      router.refresh();
+    } catch {
+      setErrorMsg(t("common.networkError"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="mx-auto w-full max-w-3xl animate-pulse space-y-4">
+        <div className="h-20 rounded-card border border-border-subtle bg-card" />
+        <div className="h-80 rounded-card border border-border-subtle bg-card" />
+      </div>
+    );
+  }
+
+  // Ensure a custom saved branch still appears cleanly in the dropdown
+  const branchOptions = BRANCH_OPTIONS.some((opt) => opt.value === branch)
+    ? BRANCH_OPTIONS
+    : [{ value: branch, label: branch }, ...BRANCH_OPTIONS];
+
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2.5">
+            <span
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-primary text-white"
+              aria-hidden="true"
+            >
+              <SettingsIcon className="h-4 w-4" />
+            </span>
+            <h1 className="font-heading text-2xl font-semibold tracking-tight text-ink">
+              {t("settings.title")}
+            </h1>
+            <Badge variant="neutral" className="capitalize">
+              {role}
+            </Badge>
+          </div>
+          <p className="text-sm text-ink-muted">
+            {t("settings.subtitle")}
+          </p>
+        </div>
+      </div>
+
+      <Card className="p-6">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+          {errorMsg && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-control border border-error/30 bg-error-bg px-4 py-3 text-xs font-medium text-error"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {savedMsg && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex items-start gap-2 rounded-control border border-success/30 bg-success-bg px-4 py-3 text-xs font-medium text-success"
+            >
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{savedMsg}</span>
+            </div>
+          )}
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField
+              name="fullName"
+              label={t("settings.fullName")}
+              required
+              maxLength={120}
+              value={fullName}
+              placeholder={t("settings.fullNamePlaceholder")}
+              onChange={(event) => {
+                setFullName(event.target.value);
+                setSavedMsg(null);
+              }}
+            />
+
+            <TextField
+              name="email"
+              label={t("settings.emailReadOnly")}
+              value={email}
+              disabled
+              helperText={t("settings.emailHelper")}
+            />
+
+            <TextField
+              name="institution"
+              label={t("settings.institution")}
+              maxLength={160}
+              value={institution}
+              placeholder={t("settings.institutionPlaceholder")}
+              onChange={(event) => {
+                setInstitution(event.target.value);
+                setSavedMsg(null);
+              }}
+            />
+
+            <Select
+              name="branch"
+              label={t("settings.branch")}
+              options={branchOptions}
+              value={branch}
+              onChange={(event) => {
+                setBranch(event.target.value);
+                setSavedMsg(null);
+              }}
+            />
+
+            <Select
+              name="semester"
+              label={t("settings.semester")}
+              options={SEMESTER_OPTIONS}
+              value={semester}
+              onChange={(event) => {
+                setSemester(event.target.value);
+                setSavedMsg(null);
+              }}
+            />
+
+            <Select
+              name="uiLanguage"
+              label={t("settings.uiLanguage")}
+              options={UI_LANGUAGE_OPTIONS}
+              value={uiLanguage}
+              helperText={t("settings.uiLanguageHelper")}
+              onChange={(event) => {
+                const next = event.target.value as UiLanguage;
+                setSelectedUiLanguage(next);
+                setUiLanguage(next);
+                setSavedMsg(null);
+              }}
+            />
+
+            <Select
+              name="preferredLanguage"
+              label={t("settings.explanationLanguage")}
+              options={LANGUAGE_OPTIONS}
+              value={preferredLanguage}
+              helperText={t("settings.explanationLanguageHelper")}
+              onChange={(event) => {
+                setPreferredLanguage(event.target.value as SupportedLanguage);
+                setSavedMsg(null);
+              }}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4">
+            <p className="text-xs text-ink-muted">
+              {t("settings.roleNotice")}
+            </p>
+            <Button
+              type="submit"
+              variant="primary"
+              loading={saving}
+              className="h-10 px-5"
+            >
+              {saving ? t("common.saving") : t("settings.saveChanges")}
+            </Button>
+          </div>
+        </form>
+      </Card>
+    </div>
+  );
+}

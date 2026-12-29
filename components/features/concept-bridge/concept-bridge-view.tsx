@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { AlertCircle, MessageSquare, Sparkles, Volume2 } from "lucide-react";
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { Badge, Button, Card, Select, TextField } from "@/components/ui";
 import { AudioPlayer } from "@/components/learning/audio-player";
 import { SaveBundleButton } from "@/components/learning/save-bundle-button";
@@ -65,6 +66,7 @@ function getTermPositions(count: number): Array<{ x: number; y: number }> {
 }
 
 export function ConceptBridgeView() {
+  const { t } = useI18n();
   const [docs, setDocs] = useState<DocumentOption[]>([]);
   const [documentId, setDocumentId] = useState<string>("");
   const [conceptInput, setConceptInput] = useState("");
@@ -236,7 +238,7 @@ export function ConceptBridgeView() {
     : undefined;
 
   const documentOptions = [
-    { value: "", label: "No document (general concept)" },
+    { value: "", label: t("bridge.noDocument") },
     ...docs.map((doc) => ({ value: doc.id, label: doc.title })),
   ];
 
@@ -258,7 +260,7 @@ export function ConceptBridgeView() {
           <div className="flex flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="font-heading text-2xl font-semibold tracking-tight text-ink">
-                Connect Ideas. Discover Relationships.
+                {t("bridge.title")}
               </h1>
               {active ? (
                 active.cached ? (
@@ -272,8 +274,7 @@ export function ConceptBridgeView() {
               )}
             </div>
             <p className="text-sm text-ink-muted">
-              Break down any Computer Engineering textbook concept into simple
-              English, your chosen language, technical terms, and an analogy.
+              {t("bridge.subtitle")}
             </p>
           </div>
 
@@ -283,7 +284,7 @@ export function ConceptBridgeView() {
               sourceId={active?.explanationId ?? null}
               title={active?.concept}
               disabled={!active?.explanationId}
-              label="Save"
+              label={t("common.save")}
               className="h-10"
             />
             <Link
@@ -291,7 +292,7 @@ export function ConceptBridgeView() {
               className="inline-flex h-10 shrink-0 items-center gap-2 rounded-control border border-border-subtle bg-card px-3.5 text-sm font-medium text-ink transition-colors duration-150 hover:border-border-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               <MessageSquare className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-              <span>Ask AI</span>
+              <span>{t("common.askAi")}</span>
             </Link>
           </div>
         </div>
@@ -301,21 +302,21 @@ export function ConceptBridgeView() {
           className="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1.2fr)_220px_220px_auto] xl:items-end"
         >
           <TextField
-            label="Textbook concept"
+            label={t("bridge.conceptLabel")}
             value={conceptInput}
             onChange={(event) => setConceptInput(event.target.value)}
-            placeholder="e.g. Arithmetic Logic Unit (ALU)"
+            placeholder={t("bridge.conceptPlaceholder")}
             maxLength={2000}
             required
           />
           <Select
-            label="Document (optional)"
+            label={t("bridge.documentLabel")}
             options={documentOptions}
             value={documentId}
             onChange={(event) => setDocumentId(event.target.value)}
           />
           <Select
-            label="Explain in"
+            label={t("bridge.explainIn")}
             options={LANGUAGE_SELECT_OPTIONS}
             value={language}
             onChange={(event) =>
@@ -329,7 +330,9 @@ export function ConceptBridgeView() {
             className="px-5"
           >
             <Sparkles className="h-4 w-4" aria-hidden="true" />
-            <span>{loading ? "Explaining..." : "Explain Concept"}</span>
+            <span>
+              {loading ? t("bridge.explaining") : t("bridge.explainButton")}
+            </span>
           </Button>
         </form>
 
@@ -344,7 +347,9 @@ export function ConceptBridgeView() {
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-ink-muted">Quick topics:</span>
+          <span className="text-xs text-ink-muted">
+            {t("bridge.quickTopics")}
+          </span>
           {PROMPT_SUGGESTIONS.map((label) => {
             const isActive =
               active?.concept.toLowerCase() === label.toLowerCase();
@@ -374,13 +379,10 @@ export function ConceptBridgeView() {
         <Card className="flex flex-col items-center gap-2.5 py-14 text-center">
           <Sparkles className="h-7 w-7 text-primary" aria-hidden="true" />
           <h2 className="font-heading text-lg font-semibold text-ink">
-            Ready to explain a concept
+            {t("bridge.emptyTitle")}
           </h2>
           <p className="max-w-md text-sm text-ink-muted">
-            Enter a Computer Engineering concept above, optionally pick one of
-            your uploaded documents, and click{" "}
-            <strong className="font-medium text-ink">Explain Concept</strong> to
-            generate a real explanation and term map.
+            {t("bridge.emptyText")}
           </p>
         </Card>
       ) : (
@@ -393,10 +395,10 @@ export function ConceptBridgeView() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-heading text-sm font-semibold text-on-sidebar">
-                Interactive Term Map
+                {t("bridge.termMap")}
               </h2>
               <p className="text-xs text-sidebar-muted">
-                Click any technical term kept in English to inspect its meaning.
+                {t("bridge.termMapHint")}
               </p>
             </div>
             <Badge variant="navy">
@@ -530,7 +532,7 @@ export function ConceptBridgeView() {
           <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-primary">
-                Six-Part Explanation
+                {t("bridge.sixPart")}
               </p>
               <h2 className="font-heading text-lg font-semibold text-ink">
                 {active.concept}
@@ -545,7 +547,9 @@ export function ConceptBridgeView() {
 
           <div className="rounded-control border border-border-subtle bg-surface p-3.5">
             <div className="mb-1 flex items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold text-ink">Original</h3>
+              <h3 className="text-xs font-semibold text-ink">
+                {t("bridge.original")}
+              </h3>
               {active.pageRefs.length > 0 && (
                 <span className="font-mono text-[10px] text-ink-muted">
                   Pages: {active.pageRefs.join(", ")}
@@ -560,7 +564,7 @@ export function ConceptBridgeView() {
 
           <div className="rounded-control border border-border-subtle bg-surface p-3.5">
             <h3 className="mb-1 text-xs font-semibold text-ink">
-              Simple English
+              {t("bridge.simpleEnglish")}
             </h3>
             <p className="text-xs leading-relaxed text-ink-muted">
               {active.simpleEnglish}
@@ -585,7 +589,9 @@ export function ConceptBridgeView() {
                 {!audioLoading && (
                   <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
-                <span>{audioLoading ? "Generating..." : "Listen"}</span>
+                <span>
+                  {audioLoading ? t("common.generating") : t("common.listen")}
+                </span>
               </Button>
             </div>
             <p className="text-xs leading-relaxed text-ink">
@@ -617,7 +623,7 @@ export function ConceptBridgeView() {
 
           <div className="rounded-control border border-border-subtle bg-surface p-3.5">
             <h3 className="mb-2 text-xs font-semibold text-ink">
-              Technical terms
+              {t("bridge.technicalTerms")}
             </h3>
             <ul className="space-y-1.5">
               {active.terms.map((item, idx) => (
@@ -645,7 +651,9 @@ export function ConceptBridgeView() {
           </div>
 
           <div className="rounded-control border border-border-subtle bg-surface p-3.5">
-            <h3 className="mb-1 text-xs font-semibold text-ink">Analogy</h3>
+            <h3 className="mb-1 text-xs font-semibold text-ink">
+              {t("bridge.analogy")}
+            </h3>
             <p className="text-xs leading-relaxed text-ink-muted">
               {active.analogy}
             </p>
@@ -653,7 +661,7 @@ export function ConceptBridgeView() {
 
           <div className="rounded-control border border-highlight bg-highlight p-3.5">
             <h3 className="mb-1 text-xs font-semibold text-on-highlight">
-              Key takeaway
+              {t("bridge.keyTakeaway")}
             </h3>
             <p className="text-xs font-medium leading-relaxed text-on-highlight">
               {active.takeaway}

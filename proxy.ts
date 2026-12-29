@@ -9,6 +9,7 @@ const STUDENT_PROTECTED_PATHS = [
   "/tutor",
   "/library",
   "/quiz",
+  "/settings",
 ];
 
 const TEACHER_PROTECTED_PATHS = ["/teacher"];
@@ -87,6 +88,7 @@ export const config = {
     "/tutor/:path*",
     "/library/:path*",
     "/quiz/:path*",
+    "/settings/:path*",
     "/teacher/:path*",
   ],
 };

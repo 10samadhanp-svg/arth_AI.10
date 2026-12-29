@@ -29,6 +29,7 @@ import {
 import type { AllowedFileType } from "@/lib/documents/file-signature";
 import type { SupportedLanguage } from "@/lib/ai/schemas";
 import { QuizLanguageModal } from "@/components/features/quiz/quiz-language-modal";
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { SaveBundleButton } from "@/components/learning/save-bundle-button";
 
 interface DocumentPageItem {
@@ -58,6 +59,7 @@ export interface DocumentStudioViewProps {
 
 export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
   const router = useRouter();
+  const { t } = useI18n();
   const [doc, setDoc] = useState<DocumentDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -282,13 +284,13 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
           <div className="flex flex-wrap gap-2.5 pt-2">
             <Button variant="outline" onClick={() => void loadDocument()}>
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              <span>Retry</span>
+              <span>{t("common.retry")}</span>
             </Button>
             <Link
               href="/dashboard"
               className="inline-flex h-11 items-center gap-2 rounded-control bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              Back to Dashboard
+              {t("common.backToDashboard")}
             </Link>
           </div>
         </Card>
@@ -320,7 +322,7 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
                 className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>My Library</span>
+                <span>{t("nav.library")}</span>
               </Link>
               <Badge variant={statusVariant}>{doc.status}</Badge>
               <Badge variant="primary">{doc.subject}</Badge>
@@ -339,14 +341,14 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
               itemType="lesson"
               sourceId={doc.id}
               title={doc.title}
-              label="Save to Library"
+              label={t("common.saveToLibrary")}
             />
             <Link
               href={`/tutor?documentId=${encodeURIComponent(doc.id)}&topic=${encodeURIComponent(doc.title)}`}
               className="inline-flex h-10 items-center gap-1.5 rounded-control border border-border-subtle bg-card px-3.5 text-xs font-medium text-ink hover:border-border-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               <MessageSquare className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
-              <span>Ask AI</span>
+              <span>{t("common.askAi")}</span>
             </Link>
             {totalPages > 0 && (
               <Button
@@ -358,7 +360,11 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
                 {!generatingQuiz && (
                   <ClipboardCheck className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
                 )}
-                <span>{generatingQuiz ? "Creating quiz..." : "Take a quiz"}</span>
+                <span>
+                  {generatingQuiz
+                    ? t("common.creatingQuiz")
+                    : t("common.takeQuiz")}
+                </span>
               </Button>
             )}
             {doc.originalFileUrl && (
@@ -369,7 +375,7 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
                 className="h-10 px-3.5 text-xs"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Retry processing</span>
+                <span>{t("studio.retryProcessing")}</span>
               </Button>
             )}
             <Button
@@ -378,7 +384,7 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
               className="h-10 border-error/30 px-3.5 text-xs text-error hover:bg-error-bg"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Delete</span>
+              <span>{t("common.delete")}</span>
             </Button>
           </div>
         </div>
@@ -423,7 +429,7 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
       {totalPages === 0 ? (
         <Card className="flex flex-col items-center gap-3 py-12 text-center">
           <h2 className="font-heading text-lg font-semibold text-ink">
-            No processed pages yet
+            {t("studio.noPagesTitle")}
           </h2>
           <p className="max-w-md text-sm text-ink-muted">
             {doc.status === "failed"
@@ -455,7 +461,7 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
             <div className="flex items-center gap-2">
               <Button
                 variant="icon"
-                aria-label="Previous page"
+                aria-label={t("studio.previousPage")}
                 disabled={pageIndex === 0}
                 onClick={() => setPageIndex((i) => Math.max(0, i - 1))}
               >
@@ -466,7 +472,7 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
               </span>
               <Button
                 variant="icon"
-                aria-label="Next page"
+                aria-label={t("studio.nextPage")}
                 disabled={pageIndex >= totalPages - 1}
                 onClick={() =>
                   setPageIndex((i) => Math.min(totalPages - 1, i + 1))
@@ -491,10 +497,10 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
                     <Network className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>
                       {analyzingDiagram
-                        ? "Analyzing..."
+                        ? t("common.generating")
                         : activePage.diagramId
-                          ? "Open diagram"
-                          : "Explore diagram"}
+                          ? t("studio.openDiagram")
+                          : t("studio.exploreDiagram")}
                     </span>
                   </Button>
                 )}
@@ -560,8 +566,8 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
       <Modal
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
-        title="Delete document?"
-        description="This permanently removes the file, extracted pages, and images from your library."
+        title={t("library.deleteDocTitle")}
+        description={t("library.deleteDocDescFallback")}
         footer={
           <>
             <Button
@@ -570,7 +576,7 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
               disabled={deleting}
               onClick={() => setDeleteOpen(false)}
             >
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               variant="primary"
@@ -578,7 +584,7 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
               onClick={() => void handleDelete()}
               className="bg-error hover:bg-error/90"
             >
-              Delete document
+              {t("common.delete")}
             </Button>
           </>
         }

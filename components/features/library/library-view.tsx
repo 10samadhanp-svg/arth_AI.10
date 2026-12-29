@@ -16,6 +16,7 @@ import {
   Trash2,
   WifiOff,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { Badge, Button, Card, Modal } from "@/components/ui";
 import { AudioPlayer } from "@/components/learning/audio-player";
 import {
@@ -131,6 +132,7 @@ function getPreviewHighlights(item: SavedBundleItem): string[] {
 }
 
 export function LibraryView() {
+  const { t } = useI18n();
   const [uploadedDocs, setUploadedDocs] = useState<UploadedDocumentSummary[]>([]);
   const [bundles, setBundles] = useState<SavedBundleItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -469,13 +471,12 @@ export function LibraryView() {
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="font-heading text-2xl font-semibold tracking-tight text-ink">
-              My Library
+              {t("library.title")}
             </h1>
             <Badge variant="success">Live</Badge>
           </div>
           <p className="text-sm text-ink-muted">
-            Your uploaded study documents and saved lessons, diagrams, concept
-            bridges, and notes.
+            {t("library.subtitle")}
           </p>
         </div>
 
@@ -489,8 +490,8 @@ export function LibraryView() {
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search library..."
-              aria-label="Search library resources"
+              placeholder={t("library.searchPlaceholder")}
+              aria-label={t("library.searchPlaceholder")}
               className="h-10 w-48 rounded-control border border-border-subtle bg-card pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
             />
           </div>
@@ -503,7 +504,7 @@ export function LibraryView() {
           >
             {subjectOptions.map((sub) => (
               <option key={sub} value={sub}>
-                {sub}
+                {sub === "All Subjects" ? t("library.allSubjects") : sub}
               </option>
             ))}
           </select>
@@ -514,9 +515,9 @@ export function LibraryView() {
             onChange={(event) => setSortBy(event.target.value as SortOption)}
             className="h-10 rounded-control border border-border-subtle bg-card px-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
           >
-            <option value="newest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-            <option value="title">Title (A–Z)</option>
+            <option value="newest">{t("library.sortNewest")}</option>
+            <option value="oldest">{t("library.sortOldest")}</option>
+            <option value="title">{t("library.sortTitle")}</option>
           </select>
 
           <div
@@ -564,7 +565,7 @@ export function LibraryView() {
             onClick={() => void loadLibrary()}
             className="h-9 px-3 text-xs"
           >
-            Retry
+            {t("common.retry")}
           </Button>
         </Card>
       )}
@@ -573,14 +574,14 @@ export function LibraryView() {
       <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-heading text-base font-semibold text-ink">
-            Saved Items ({filteredBundles.length})
+            {t("library.savedItems")} ({filteredBundles.length})
           </h2>
           <Link
             href="/offline"
             className="inline-flex h-8 items-center gap-1.5 rounded-control border border-border-subtle bg-card px-3 text-xs font-medium text-ink hover:border-border-strong hover:bg-surface-muted"
           >
             <WifiOff className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
-            <span>Offline Space</span>
+            <span>{t("library.offlineSpace")}</span>
           </Link>
         </div>
 
@@ -592,6 +593,16 @@ export function LibraryView() {
         >
           {TABS.map((tab) => {
             const isSelected = activeTab === tab.id;
+            const tabLabel =
+              tab.id === "all"
+                ? t("library.tabAll")
+                : tab.id === "lesson"
+                  ? t("library.tabLesson")
+                  : tab.id === "diagram"
+                    ? t("library.tabDiagram")
+                    : tab.id === "concept"
+                      ? t("library.tabConcept")
+                      : t("library.tabNote");
             return (
               <button
                 key={tab.id}
@@ -605,7 +616,7 @@ export function LibraryView() {
                     : "text-ink-muted hover:bg-surface-muted hover:text-ink"
                 }`}
               >
-                {tab.label}
+                {tabLabel}
               </button>
             );
           })}
@@ -625,24 +636,24 @@ export function LibraryView() {
             <BookOpen className="h-6 w-6 text-ink-muted" aria-hidden="true" />
             <p className="font-heading text-base font-semibold text-ink">
               {bundles.length === 0
-                ? "No saved items yet"
-                : "No saved items match your filters"}
+                ? t("library.emptySavedTitle")
+                : t("library.emptyFilterTitle")}
             </p>
             <p className="max-w-md text-xs text-ink-muted">
               {bundles.length === 0
-                ? "Click Save to Library in Visual Studio, Diagram Explorer, Concept Bridge, or AI Tutor to keep snapshots here."
-                : "Try changing your search, subject filter, or selected tab."}
+                ? t("library.emptySavedText")
+                : t("library.emptyFilterText")}
             </p>
             {bundles.length > 0 ? (
               <Button variant="outline" onClick={handleClearFilters}>
-                Clear filters
+                {t("common.clearFilters")}
               </Button>
             ) : (
               <Link
                 href="/dashboard"
                 className="mt-1 inline-flex h-9 items-center rounded-control bg-primary px-4 text-xs font-medium text-white hover:bg-primary-hover"
               >
-                Go to Dashboard
+                {t("common.goToDashboard")}
               </Link>
             )}
           </Card>
@@ -706,13 +717,13 @@ export function LibraryView() {
                           onClick={() => setSelectedId(item.id)}
                           className="text-xs font-medium text-primary hover:text-primary-hover hover:underline cursor-pointer"
                         >
-                          Preview
+                          {t("common.preview")}
                         </button>
                         <Link
                           href={item.openHref}
                           className="text-xs font-medium text-ink-muted hover:text-ink hover:underline"
                         >
-                          Open
+                          {t("common.open")}
                         </Link>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -720,14 +731,14 @@ export function LibraryView() {
                           <>
                             <span className="inline-flex h-7 items-center gap-1 rounded-badge border border-success/40 bg-success-bg/60 px-2 text-[11px] font-medium text-success">
                               <Check className="h-3 w-3" aria-hidden="true" />
-                              <span>Downloaded</span>
+                              <span>{t("common.downloaded")}</span>
                             </span>
                             <button
                               type="button"
                               onClick={() => void handleRemoveOfflineCopy(item.id)}
                               className="inline-flex h-7 items-center rounded-badge border border-border-subtle bg-surface px-2 text-[11px] font-medium text-ink-muted cursor-pointer hover:border-border-strong hover:text-ink"
                             >
-                              Remove
+                              {t("common.remove")}
                             </button>
                           </>
                         ) : (
@@ -742,16 +753,16 @@ export function LibraryView() {
                             }`}
                           >
                             {downloadingId === item.id ? (
-                              <span>Downloading...</span>
+                              <span>{t("common.downloading")}</span>
                             ) : downloadError?.bundleId === item.id ? (
                               <>
                                 <Download className="h-3 w-3" aria-hidden="true" />
-                                <span>Retry</span>
+                                <span>{t("common.retry")}</span>
                               </>
                             ) : (
                               <>
                                 <Download className="h-3 w-3" aria-hidden="true" />
-                                <span>Download</span>
+                                <span>{t("common.download")}</span>
                               </>
                             )}
                           </button>
@@ -780,7 +791,7 @@ export function LibraryView() {
               <Card className="flex flex-col gap-4 p-5" aria-live="polite">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-primary">
-                    Saved Snapshot
+                    {t("library.snapshotLabel")}
                   </span>
                   <Badge variant="primary">
                     {CATEGORY_LABEL[selected.itemType]}
@@ -816,7 +827,7 @@ export function LibraryView() {
                 {getPreviewHighlights(selected).length > 0 && (
                   <div className="rounded-control border border-border-subtle bg-surface p-3.5">
                     <h4 className="mb-1.5 text-xs font-semibold text-ink">
-                      Highlights
+                      {t("library.highlights")}
                     </h4>
                     <ul className="list-disc space-y-1 pl-4 text-xs text-ink-muted">
                       {getPreviewHighlights(selected).map((point, idx) => (
@@ -839,7 +850,7 @@ export function LibraryView() {
                       href={selected.openHref}
                       className="inline-flex h-10 flex-1 items-center justify-center rounded-control bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover"
                     >
-                      Open Workspace
+                      {t("library.openWorkspace")}
                     </Link>
                     <Button
                       variant="icon"
@@ -853,14 +864,14 @@ export function LibraryView() {
                     <div className="flex items-center gap-2">
                       <span className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-control border border-success/40 bg-success-bg/60 px-3 text-xs font-medium text-success">
                         <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Downloaded</span>
+                        <span>{t("common.downloaded")}</span>
                       </span>
                       <Button
                         variant="outline"
                         onClick={() => void handleRemoveOfflineCopy(selected.id)}
                         className="h-9 px-3 text-xs"
                       >
-                        Remove offline
+                        {t("common.removeOffline")}
                       </Button>
                     </div>
                   ) : (
@@ -880,10 +891,10 @@ export function LibraryView() {
                       )}
                       <span>
                         {downloadingId === selected.id
-                          ? "Downloading..."
+                          ? t("common.downloading")
                           : downloadError?.bundleId === selected.id
-                            ? "Retry Download"
-                            : "Download for Offline"}
+                            ? t("common.retryDownload")
+                            : t("common.downloadForOffline")}
                       </span>
                     </Button>
                   )}
@@ -903,13 +914,13 @@ export function LibraryView() {
       <section className="flex flex-col gap-3 border-t border-border-subtle pt-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-heading text-base font-semibold text-ink">
-            My Uploaded Documents ({filteredDocs.length})
+            {t("library.uploadedDocs")} ({filteredDocs.length})
           </h2>
           <Link
             href="/dashboard"
             className="text-xs font-medium text-primary hover:text-primary-hover hover:underline"
           >
-            Upload new file
+            {t("common.uploadNewFile")}
           </Link>
         </div>
 
@@ -927,18 +938,17 @@ export function LibraryView() {
             <FileText className="h-6 w-6 text-ink-muted" aria-hidden="true" />
             <p className="text-sm font-medium text-ink">
               {uploadedDocs.length === 0
-                ? "No uploaded documents yet"
-                : "No documents match your filters"}
+                ? t("library.emptyDocsTitle")
+                : t("library.emptyDocsFilter")}
             </p>
             <p className="text-xs text-ink-muted">
-              Upload a PDF, JPG, or PNG on the Dashboard to inspect it in Visual
-              Studio.
+              {t("library.emptyDocsText")}
             </p>
             <Link
               href="/dashboard"
               className="mt-1 inline-flex h-9 items-center rounded-control bg-primary px-4 text-xs font-medium text-white hover:bg-primary-hover"
             >
-              Go to Dashboard
+              {t("common.goToDashboard")}
             </Link>
           </Card>
         ) : (
@@ -988,7 +998,7 @@ export function LibraryView() {
                       href={`/studio/${doc.id}`}
                       className="text-xs font-medium text-primary hover:text-primary-hover hover:underline"
                     >
-                      Open in Studio
+                      {t("library.openInStudio")}
                     </Link>
                     <div className="flex items-center gap-1.5">
                       <button
@@ -1004,14 +1014,14 @@ export function LibraryView() {
                         {isDocDownloaded ? (
                           <>
                             <Check className="h-3 w-3" aria-hidden="true" />
-                            <span>Downloaded</span>
+                            <span>{t("common.downloaded")}</span>
                           </>
                         ) : isDocDownloading ? (
-                          <span>Downloading...</span>
+                          <span>{t("common.downloading")}</span>
                         ) : (
                           <>
                             <Download className="h-3 w-3" aria-hidden="true" />
-                            <span>Download</span>
+                            <span>{t("common.download")}</span>
                           </>
                         )}
                       </button>
@@ -1041,8 +1051,8 @@ export function LibraryView() {
       <Modal
         open={Boolean(bundleToDelete)}
         onClose={() => setBundleToDelete(null)}
-        title="Remove saved item?"
-        description="This removes only the saved copy from your library. Your original document and files will NOT be deleted."
+        title={t("library.removeSavedTitle")}
+        description={t("library.removeSavedDesc")}
         footer={
           <>
             <Button
@@ -1051,7 +1061,7 @@ export function LibraryView() {
               disabled={deletingBundle}
               onClick={() => setBundleToDelete(null)}
             >
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               variant="primary"
@@ -1059,17 +1069,15 @@ export function LibraryView() {
               onClick={() => void confirmDeleteBundle()}
               className="bg-error hover:bg-error/90"
             >
-              Remove
+              {t("common.remove")}
             </Button>
           </>
         }
       >
         <p className="text-sm text-ink-muted">
-          Remove{" "}
           <strong className="font-semibold text-ink">
             {bundleToDelete?.title}
-          </strong>{" "}
-          from My Library?
+          </strong>
         </p>
       </Modal>
 
@@ -1077,11 +1085,11 @@ export function LibraryView() {
       <Modal
         open={Boolean(docToDelete)}
         onClose={() => setDocToDelete(null)}
-        title="Delete document?"
+        title={t("library.deleteDocTitle")}
         description={
           docSavedBundleCount > 0
-            ? `This permanently deletes the uploaded file, extracted pages, and ${docSavedBundleCount} saved library ${docSavedBundleCount === 1 ? "item" : "items"} linked to this document.`
-            : "This permanently deletes the uploaded file, all extracted pages, and any saved library items linked to this document."
+            ? `${t("library.deleteDocDescFallback")} (${docSavedBundleCount})`
+            : t("library.deleteDocDescFallback")
         }
         footer={
           <>
@@ -1091,7 +1099,7 @@ export function LibraryView() {
               disabled={deletingDoc}
               onClick={() => setDocToDelete(null)}
             >
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               variant="primary"
@@ -1099,17 +1107,15 @@ export function LibraryView() {
               onClick={() => void confirmDeleteDocument()}
               className="bg-error hover:bg-error/90"
             >
-              Delete
+              {t("common.delete")}
             </Button>
           </>
         }
       >
         <p className="text-sm text-ink-muted">
-          Remove{" "}
           <strong className="font-semibold text-ink">
             {docToDelete?.title}
-          </strong>{" "}
-          permanently?
+          </strong>
         </p>
       </Modal>
     </div>

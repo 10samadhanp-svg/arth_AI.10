@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Menu } from "lucide-react";
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { Sidebar, type SidebarNavItem, type SidebarUser } from "./sidebar";
 
 export interface MobileTopBarProps {
@@ -20,6 +21,7 @@ export function MobileTopBar({
   onSettingsClick,
   logoutSlot,
 }: MobileTopBarProps) {
+  const { t } = useI18n();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -98,7 +100,7 @@ export function MobileTopBar({
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
-          aria-label="Open navigation menu"
+          aria-label={t("nav.openMenu")}
           aria-expanded={drawerOpen}
           className="flex h-10 w-10 items-center justify-center rounded-control border border-navy-border bg-navy-surface text-on-sidebar transition-colors duration-150 cursor-pointer hover:border-sidebar-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >

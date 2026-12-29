@@ -12,6 +12,7 @@ import {
   Sparkles,
   XCircle,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { Badge, Button, Card, ProgressBar } from "@/components/ui";
 import { LANGUAGE_LABELS, type SupportedLanguage } from "@/lib/ai/schemas";
 import type { PublicQuizQuestion, QuizQuestionResult } from "@/lib/ai/quiz";
@@ -56,6 +57,7 @@ export function QuizView({
   recentScores = [],
 }: QuizViewProps) {
   const router = useRouter();
+  const { t } = useI18n();
   const [selected, setSelected] = useState<Record<number, number>>({});
   const [submitting, setSubmitting] = useState(false);
   const [generatingNext, setGeneratingNext] = useState(false);
@@ -229,13 +231,13 @@ export function QuizView({
                 <ClipboardCheck className="h-4 w-4" />
               </span>
               <h1 className="font-heading text-2xl font-semibold tracking-tight text-ink">
-                Knowledge Check
+                {t("quiz.title")}
               </h1>
               <Badge variant="primary">{topic}</Badge>
               <Badge variant="neutral">{langMeta.native}</Badge>
             </div>
             <p className="text-sm text-ink-muted">
-              5 questions generated strictly from your uploaded document.
+              {t("quiz.subtitle")}
               {attempts > 0 && lastScore !== null && (
                 <span>
                   {" "}
@@ -251,13 +253,13 @@ export function QuizView({
               className="inline-flex h-10 items-center gap-1.5 rounded-control border border-border-subtle bg-card px-3.5 text-xs font-medium text-ink hover:border-border-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               <MessageSquare className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
-              <span>Ask AI Tutor</span>
+              <span>{t("quiz.askTutor")}</span>
             </Link>
             <Link
               href={`/studio/${encodeURIComponent(documentId)}`}
               className="inline-flex h-10 items-center rounded-control border border-border-subtle bg-card px-3.5 text-xs font-medium text-ink hover:border-border-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              Back to Studio
+              {t("quiz.backToStudio")}
             </Link>
           </div>
         </div>
@@ -297,7 +299,7 @@ export function QuizView({
                 </Badge>
                 <span className="font-heading text-base font-semibold text-ink">
                   {result.allCorrect
-                    ? "Congratulations — all answers are correct!"
+                    ? t("quiz.allCorrectTitle")
                     : result.score >= 3
                       ? "Good job — review the topics to revise below."
                       : "Keep practicing — revise your weak topics and try again."}
@@ -305,7 +307,7 @@ export function QuizView({
               </div>
               <p className="text-xs text-ink-muted">
                 {result.allCorrect
-                  ? "Ready to level up? Try a harder 5-question quiz from this document."
+                  ? t("quiz.allCorrectSubtitle")
                   : "Each answer below shows the correct choice and a short reason from your document."}
               </p>
             </div>
@@ -322,7 +324,9 @@ export function QuizView({
                     <Sparkles className="h-4 w-4" aria-hidden="true" />
                   )}
                   <span>
-                    {generatingNext ? "Creating..." : "Try a harder quiz"}
+                    {generatingNext
+                      ? t("common.creatingQuiz")
+                      : t("quiz.harderQuiz")}
                   </span>
                 </Button>
               ) : (
@@ -336,7 +340,9 @@ export function QuizView({
                     <Sparkles className="h-4 w-4" aria-hidden="true" />
                   )}
                   <span>
-                    {generatingNext ? "Creating..." : "Quiz me again"}
+                    {generatingNext
+                      ? t("common.creatingQuiz")
+                      : t("quiz.quizAgain")}
                   </span>
                 </Button>
               )}
@@ -346,7 +352,7 @@ export function QuizView({
                 className="h-10 px-4"
               >
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                <span>Retry same quiz</span>
+                <span>{t("quiz.retrySame")}</span>
               </Button>
             </div>
           </div>
@@ -355,7 +361,7 @@ export function QuizView({
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-border-subtle bg-card p-4">
               <div className="flex flex-col gap-1.5">
                 <h2 className="font-heading text-sm font-semibold text-ink">
-                  Topics to revise
+                  {t("quiz.topicsToRevise")}
                 </h2>
                 <div className="flex flex-wrap gap-1.5">
                   {(result.weakConcepts.length > 0
@@ -373,7 +379,7 @@ export function QuizView({
                 className="inline-flex h-10 items-center gap-1.5 rounded-control bg-primary px-4 text-xs font-medium text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Explain my weak topics</span>
+                <span>{t("quiz.explainWeak")}</span>
               </Link>
             </div>
           )}
@@ -410,12 +416,12 @@ export function QuizView({
                     (res.correct ? (
                       <Badge variant="success">
                         <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                        <span>Correct</span>
+                        <span>{t("quiz.correct")}</span>
                       </Badge>
                     ) : (
                       <Badge variant="error">
                         <XCircle className="h-3 w-3" aria-hidden="true" />
-                        <span>Incorrect</span>
+                        <span>{t("quiz.incorrect")}</span>
                       </Badge>
                     ))}
                 </legend>
@@ -472,7 +478,7 @@ export function QuizView({
                 {res && (
                   <div className="mt-1 rounded-control border border-border-subtle bg-surface p-3.5">
                     <p className="mb-0.5 text-xs font-semibold text-primary">
-                      Reason
+                      {t("quiz.reason")}
                     </p>
                     <p className="text-xs leading-relaxed text-ink-muted">
                       {res.why}
@@ -500,7 +506,7 @@ export function QuizView({
               disabled={!allAnswered}
               className="h-11 px-5"
             >
-              <span>{submitting ? "Scoring..." : "Submit Quiz"}</span>
+              <span>{submitting ? t("quiz.scoring") : t("quiz.submit")}</span>
             </Button>
           </Card>
         )}
@@ -510,7 +516,7 @@ export function QuizView({
       {recentScores.length > 0 && (
         <Card className="flex flex-col gap-3 p-5">
           <h2 className="font-heading text-sm font-semibold text-ink">
-            Recent scores for this document
+            {t("quiz.recentScores")}
           </h2>
           <div className="grid gap-2 sm:grid-cols-2">
             {recentScores.map((entry) => {

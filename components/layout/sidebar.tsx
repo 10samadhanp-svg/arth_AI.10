@@ -14,12 +14,22 @@ import {
   Settings,
   X,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/i18n-provider";
+import type { TranslationKey } from "@/lib/i18n";
 
 export interface SidebarNavItem {
   label: string;
   href: string;
   icon: "dashboard" | "tutor" | "studio" | "explorer" | "bridge" | "library";
 }
+
+const DEFAULT_NAV_KEYS: Record<string, TranslationKey> = {
+  "/dashboard": "nav.dashboard",
+  "/tutor": "nav.tutor",
+  "/studio": "nav.studio",
+  "/explorer": "nav.explorer",
+  "/concept-bridge": "nav.bridge",
+};
 
 export interface SidebarUser {
   name: string;
@@ -73,15 +83,18 @@ export function Sidebar({
 }: SidebarProps) {
   const pathname = usePathname();
   const currentPath = activeHref ?? pathname;
+  const { t } = useI18n();
+  const isDefaultNav = navItems === defaultWorkspaceNavItems;
 
   const isItemActive = (href: string) =>
     currentPath === href || (href !== "/" && currentPath.startsWith(`${href}/`));
 
   const libraryActive = isItemActive("/library");
+  const settingsActive = isItemActive("/settings");
 
   return (
     <aside
-      aria-label="Workspace navigation"
+      aria-label={t("nav.workspace")}
       className={`flex h-full w-[248px] shrink-0 flex-col bg-sidebar text-on-sidebar ${className}`}
     >
       {/* Brand header */}
@@ -102,7 +115,7 @@ export function Sidebar({
               ArthAI
             </span>
             <span className="text-[11px] text-sidebar-muted">
-              STEM Learning Studio
+              {t("nav.tagline")}
             </span>
           </span>
         </Link>
@@ -111,7 +124,7 @@ export function Sidebar({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close navigation menu"
+            aria-label={t("nav.closeMenu")}
             className="flex h-8 w-8 items-center justify-center rounded-control text-sidebar-muted transition-colors duration-150 cursor-pointer hover:bg-navy-surface hover:text-on-sidebar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -127,14 +140,16 @@ export function Sidebar({
       </div>
 
       {/* Primary workspace navigation */}
-      <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="Workspace">
+      <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label={t("nav.workspace")}>
         <p className="mb-2 px-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-sidebar-muted">
-          Workspace
+          {t("nav.workspace")}
         </p>
         <ul className="flex flex-col gap-1">
           {navItems.map((item) => {
             const Icon = iconMap[item.icon];
             const active = isItemActive(item.href);
+            const labelKey = isDefaultNav ? DEFAULT_NAV_KEYS[item.href] : undefined;
+            const displayLabel = labelKey ? t(labelKey) : item.label;
 
             return (
               <li key={item.href}>
@@ -156,7 +171,7 @@ export function Sidebar({
                   >
                     <Icon className="h-4 w-4" />
                   </span>
-                  <span className="truncate">{item.label}</span>
+                  <span className="truncate">{displayLabel}</span>
                 </Link>
               </li>
             );
@@ -177,10 +192,10 @@ export function Sidebar({
           }`}
         >
           <Bookmark className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>My Library</span>
+          <span>{t("nav.library")}</span>
         </Link>
 
-        {onSettingsClick && (
+        {onSettingsClick ? (
           <button
             type="button"
             onClick={() => {
@@ -190,8 +205,22 @@ export function Sidebar({
             className="flex items-center gap-2.5 rounded-control border border-transparent px-3 py-2 text-left text-sm font-medium text-sidebar-muted transition-colors duration-150 cursor-pointer hover:bg-navy-surface/60 hover:text-on-sidebar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Settings</span>
+            <span>{t("nav.settings")}</span>
           </button>
+        ) : (
+          <Link
+            href="/settings"
+            onClick={onNavigate}
+            aria-current={settingsActive ? "page" : undefined}
+            className={`flex items-center gap-2.5 rounded-control border px-3 py-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+              settingsActive
+                ? "border-navy-border bg-navy-surface text-on-sidebar"
+                : "border-transparent text-sidebar-muted hover:bg-navy-surface/60 hover:text-on-sidebar"
+            }`}
+          >
+            <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{t("nav.settings")}</span>
+          </Link>
         )}
 
         {logoutSlot}

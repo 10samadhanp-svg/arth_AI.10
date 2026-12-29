@@ -1,7 +1,9 @@
 import { Suspense } from "react";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { ArrowRight, BookOpen, FileText } from "lucide-react";
 import { Badge, Card } from "@/components/ui";
+import { UI_LANG_COOKIE, normalizeUiLanguage, translate } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 
 interface DocumentRow {
@@ -22,6 +24,9 @@ async function StudioDocumentsList() {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
+  const cookieStore = await cookies();
+  const lang = normalizeUiLanguage(cookieStore.get(UI_LANG_COOKIE)?.value);
+
   const { data } = await supabase
     .from("documents")
     .select("id, title, subject, status, page_count, created_at")
@@ -36,13 +41,12 @@ async function StudioDocumentsList() {
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2.5">
             <h1 className="font-heading text-2xl font-semibold tracking-tight text-ink">
-              Visual Studio
+              {translate(lang, "studio.title")}
             </h1>
             <Badge variant="primary">{docs.length} uploaded</Badge>
           </div>
           <p className="text-sm text-ink-muted">
-            Select an uploaded document to read extracted pages, analyze
-            diagrams, ask the AI Tutor, or take a quiz.
+            {translate(lang, "studio.subtitle")}
           </p>
         </div>
 
@@ -50,7 +54,7 @@ async function StudioDocumentsList() {
           href="/dashboard"
           className="inline-flex h-10 items-center rounded-control bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover"
         >
-          Upload new file
+          {translate(lang, "common.uploadNewFile")}
         </Link>
       </div>
 
@@ -58,17 +62,16 @@ async function StudioDocumentsList() {
         <Card className="flex flex-col items-center gap-3 py-14 text-center">
           <FileText className="h-8 w-8 text-ink-muted" aria-hidden="true" />
           <h2 className="font-heading text-lg font-semibold text-ink">
-            No documents uploaded yet
+            {translate(lang, "studio.emptyTitle")}
           </h2>
           <p className="max-w-md text-sm text-ink-muted">
-            Upload a PDF, JPG, or PNG on the Dashboard to inspect its pages and
-            text inside Visual Studio.
+            {translate(lang, "studio.emptyText")}
           </p>
           <Link
             href="/dashboard"
             className="mt-1 inline-flex h-10 items-center rounded-control bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover"
           >
-            Go to Dashboard
+            {translate(lang, "common.goToDashboard")}
           </Link>
         </Card>
       ) : (
@@ -102,7 +105,7 @@ async function StudioDocumentsList() {
                   href={`/studio/${doc.id}`}
                   className="mt-auto inline-flex items-center gap-1.5 border-t border-border-subtle pt-3 text-xs font-medium text-primary hover:text-primary-hover hover:underline"
                 >
-                  <span>Open in Studio</span>
+                  <span>{translate(lang, "studio.openInStudio")}</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </Card>

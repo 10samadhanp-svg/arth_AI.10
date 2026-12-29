@@ -14,6 +14,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { Badge, Button, Card } from "@/components/ui";
 import { SaveBundleButton } from "@/components/learning/save-bundle-button";
 import { ConnectionArrows } from "@/components/features/explorer/connection-arrows";
@@ -52,6 +53,7 @@ export function DiagramExplorerView({
   imageUrl,
   analysis: initialAnalysis,
 }: DiagramExplorerViewProps) {
+  const { t } = useI18n();
   const [analysis, setAnalysis] = useState<DiagramAnalysis>(initialAnalysis);
   const [model, setModel] = useState<string | null>(initialModel);
   const [reanalyzing, setReanalyzing] = useState(false);
@@ -321,7 +323,7 @@ export function DiagramExplorerView({
               href="/explorer"
               className="text-xs font-medium text-ink-muted hover:text-ink"
             >
-              All diagrams
+              {t("explorer.allDiagrams")}
             </Link>
             <Badge variant="primary">Page {pageNumber}</Badge>
             {model && <Badge variant="neutral">{model}</Badge>}
@@ -345,8 +347,8 @@ export function DiagramExplorerView({
               type="search"
               value={query}
               onChange={(event) => handleSearchChange(event.target.value)}
-              placeholder="Search parts..."
-              aria-label="Search diagram components"
+              placeholder={t("explorer.searchParts")}
+              aria-label={t("explorer.searchParts")}
               className="h-10 w-56 rounded-control border border-border-subtle bg-surface-muted pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted focus:bg-card focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
             />
           </div>
@@ -354,14 +356,14 @@ export function DiagramExplorerView({
             itemType="diagram"
             sourceId={diagramId}
             title={analysis.title}
-            label="Save"
+            label={t("common.save")}
           />
           <Link
             href={`/tutor?documentId=${encodeURIComponent(documentId)}&topic=${encodeURIComponent(selected?.name ?? analysis.title)}&mode=diagram`}
             className="inline-flex h-10 items-center gap-1.5 rounded-control border border-border-subtle bg-card px-3.5 text-xs font-medium text-ink hover:border-border-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <MessageSquare className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
-            <span>Ask AI</span>
+            <span>{t("common.askAi")}</span>
           </Link>
           <Button
             variant="outline"
@@ -370,7 +372,11 @@ export function DiagramExplorerView({
             className="h-10 px-3.5 text-xs"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{reanalyzing ? "Re-analysing..." : "Re-analyse"}</span>
+            <span>
+              {reanalyzing
+                ? t("explorer.reanalysing")
+                : t("explorer.reanalyse")}
+            </span>
           </Button>
           <Button
             variant="icon"

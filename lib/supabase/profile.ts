@@ -1,4 +1,5 @@
 import { createClient } from "./server";
+import { normalizeUiLanguage, type UiLanguage } from "@/lib/i18n";
 
 export interface StudentProfileSummary {
   id: string;
@@ -6,6 +7,7 @@ export interface StudentProfileSummary {
   firstName: string;
   initials: string;
   subtitle: string;
+  uiLanguage?: UiLanguage;
 }
 
 function getInitials(name: string): string {
@@ -29,11 +31,32 @@ export async function getCurrentStudentProfile(): Promise<StudentProfileSummary 
 
   if (error || !user) return null;
 
-  const { data: profile } = await supabase
+  let profile: Record<string, unknown> | null = null;
+  let uiLanguage: UiLanguage | undefined;
+
+  const primary = await supabase
     .from("profiles")
-    .select("full_name, branch, semester")
+    .select("full_name, branch, semester, ui_language")
     .eq("id", user.id)
     .maybeSingle();
+
+  if (
+    primary.error &&
+    (primary.error.code === "42703" || primary.error.code === "PGRST204") &&
+    (primary.error.message ?? "").toLowerCase().includes("ui_language")
+  ) {
+    const fallback = await supabase
+      .from("profiles")
+      .select("full_name, branch, semester")
+      .eq("id", user.id)
+      .maybeSingle();
+    profile = fallback.data as Record<string, unknown> | null;
+  } else {
+    profile = primary.data as Record<string, unknown> | null;
+    if (typeof profile?.ui_language === "string") {
+      uiLanguage = normalizeUiLanguage(profile.ui_language);
+    }
+  }
 
   const meta = user.user_metadata as Record<string, unknown> | undefined;
   const metaName =
@@ -68,5 +91,6 @@ export async function getCurrentStudentProfile(): Promise<StudentProfileSummary 
     firstName,
     initials: getInitials(fullName),
     subtitle,
+    uiLanguage,
   };
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { Button, Modal, Select } from "@/components/ui";
 import type { SupportedLanguage } from "@/lib/ai/schemas";
 
@@ -28,25 +29,27 @@ export function QuizLanguageModal({
   onConfirm,
   loading = false,
 }: QuizLanguageModalProps) {
+  const { t } = useI18n();
+
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Choose quiz language"
-      description="Questions, options, and explanations will be written in this language's script. Technical terms like ALU can stay in English."
+      title={t("quiz.chooseLanguageTitle")}
+      description={t("quiz.chooseLanguageDesc")}
       footer={
         <>
           <Button variant="outline" disabled={loading} onClick={onClose}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button variant="primary" loading={loading} onClick={onConfirm}>
-            {loading ? "Creating quiz..." : "Start quiz"}
+            {loading ? t("common.creatingQuiz") : t("quiz.startQuiz")}
           </Button>
         </>
       }
     >
       <Select
-        label="Quiz language"
+        label={t("quiz.languageLabel")}
         options={QUIZ_LANGUAGE_OPTIONS}
         value={language}
         disabled={loading}

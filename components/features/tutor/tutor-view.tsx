@@ -16,6 +16,7 @@ import {
   Square,
   Volume2,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { Badge, Button, Card, Select } from "@/components/ui";
 import { AudioPlayer } from "@/components/learning/audio-player";
 import { SaveBundleButton } from "@/components/learning/save-bundle-button";
@@ -63,12 +64,18 @@ interface TutorTurn {
   foundInDocument: boolean;
 }
 
-function AnswerPartBlock({ part }: { part: TutorAnswerPart }) {
+function AnswerPartBlock({
+  part,
+  t,
+}: {
+  part: TutorAnswerPart;
+  t: ReturnType<typeof useI18n>["t"];
+}) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
         <h3 className="font-heading text-xs font-semibold uppercase tracking-wide text-ink-muted">
-          Explanation
+          {t("tutor.explanation")}
         </h3>
         <p className="text-sm leading-relaxed text-ink">
           {part.explanation}
@@ -78,7 +85,7 @@ function AnswerPartBlock({ part }: { part: TutorAnswerPart }) {
       {part.steps.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <h3 className="font-heading text-xs font-semibold uppercase tracking-wide text-ink-muted">
-            Steps
+            {t("tutor.steps")}
           </h3>
           <ol className="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-ink-muted">
             {part.steps.map((step, idx) => (
@@ -93,7 +100,7 @@ function AnswerPartBlock({ part }: { part: TutorAnswerPart }) {
           {part.example && (
             <div className="rounded-control border border-border-subtle bg-surface p-4">
               <h3 className="mb-1 text-xs font-semibold text-primary">
-                Example
+                {t("tutor.example")}
               </h3>
               <p className="text-xs leading-relaxed text-ink-muted">
                 {part.example}
@@ -103,7 +110,7 @@ function AnswerPartBlock({ part }: { part: TutorAnswerPart }) {
           {part.takeaway && (
             <div className="rounded-control border border-highlight bg-highlight p-4">
               <h3 className="mb-1 text-xs font-semibold text-on-highlight">
-                Key Takeaway
+                {t("tutor.takeaway")}
               </h3>
               <p className="text-xs leading-relaxed text-on-highlight">
                 {part.takeaway}
@@ -152,6 +159,7 @@ export function TutorView({
   initialWeakTopics = [],
 }: TutorViewProps) {
   const router = useRouter();
+  const { t } = useI18n();
   const [docs, setDocs] = useState<DocumentOption[]>([]);
   const [docsLoaded, setDocsLoaded] = useState(false);
   const [documentId, setDocumentId] = useState(initialDocumentId);
@@ -790,15 +798,14 @@ export function TutorView({
           <div className="flex flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-heading text-2xl font-semibold tracking-tight text-ink">
-                AI Tutor
+                {t("tutor.title")}
               </h1>
               {selectedDoc && <Badge variant="primary">{selectedDoc.title}</Badge>}
               {topic && <Badge variant="neutral">Topic: {topic}</Badge>}
               {langMeta.beta && <Badge variant="warning">Beta language</Badge>}
             </div>
             <p className="text-sm text-ink-muted">
-              Answers are grounded only in your selected document with cited
-              page numbers.
+              {t("tutor.subtitle")}
             </p>
           </div>
 
@@ -813,7 +820,9 @@ export function TutorView({
               {!generatingQuiz && (
                 <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
               )}
-              <span>{generatingQuiz ? "Creating quiz..." : "Take a quiz"}</span>
+              <span>
+                {generatingQuiz ? t("common.creatingQuiz") : t("common.takeQuiz")}
+              </span>
             </Button>
             <Button
               variant="primary"
@@ -821,18 +830,18 @@ export function TutorView({
               onClick={handleNewConversation}
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>New Conversation</span>
+              <span>{t("tutor.newConversation")}</span>
             </Button>
           </div>
         </div>
 
         <div className="grid gap-3 md:grid-cols-2">
           <Select
-            label="Document"
+            label={t("tutor.document")}
             options={
               docs.length > 0
                 ? docs.map((d) => ({ value: d.id, label: d.title }))
-                : [{ value: "", label: "No ready documents yet" }]
+                : [{ value: "", label: t("tutor.noReadyDocs") }]
             }
             value={documentId}
             onChange={(event) => {
@@ -842,7 +851,7 @@ export function TutorView({
             }}
           />
           <Select
-            label="Language"
+            label={t("tutor.language")}
             options={LANGUAGE_SELECT_OPTIONS}
             value={language}
             onChange={(event) =>
@@ -857,9 +866,25 @@ export function TutorView({
           aria-label="Tutor response mode"
           className="flex flex-wrap items-center gap-2"
         >
-          <span className="text-xs font-medium text-ink-muted">Mode:</span>
+          <span className="text-xs font-medium text-ink-muted">
+            {t("tutor.mode")}:
+          </span>
           {TUTOR_MODES.map((m) => {
             const active = mode === m;
+            const modeLabel =
+              m === "ask"
+                ? t("tutor.modeAsk")
+                : m === "simpler"
+                  ? t("tutor.modeSimpler")
+                  : m === "example"
+                    ? t("tutor.modeExample")
+                    : m === "steps"
+                      ? t("tutor.modeSteps")
+                      : m === "technical"
+                        ? t("tutor.modeTechnical")
+                        : m === "diagram"
+                          ? t("tutor.modeDiagram")
+                          : t("tutor.modePractice");
             return (
               <button
                 key={m}
@@ -872,7 +897,7 @@ export function TutorView({
                     : "border-border-subtle bg-surface-muted text-ink hover:border-border-strong"
                 }`}
               >
-                {MODE_LABELS[m]}
+                {modeLabel}
               </button>
             );
           })}
@@ -883,17 +908,16 @@ export function TutorView({
         <Card className="flex flex-col items-center gap-3 py-12 text-center">
           <FileText className="h-7 w-7 text-ink-muted" aria-hidden="true" />
           <h2 className="font-heading text-lg font-semibold text-ink">
-            Upload a document to start tutoring
+            {t("tutor.emptyUploadTitle")}
           </h2>
           <p className="max-w-md text-sm text-ink-muted">
-            The AI Tutor answers strictly from your uploaded Computer
-            Engineering PDF or image.
+            {t("tutor.emptyUploadText")}
           </p>
           <Link
             href="/dashboard"
             className="inline-flex h-10 items-center rounded-control bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover"
           >
-            Go to Dashboard
+            {t("common.goToDashboard")}
           </Link>
         </Card>
       ) : (
@@ -903,7 +927,7 @@ export function TutorView({
             <Card className="flex flex-wrap items-center justify-between gap-3 border-warning/30 bg-warning-bg/50 p-4">
               <div className="flex flex-col gap-1.5">
                 <p className="font-heading text-sm font-semibold text-ink">
-                  Topics to revise from your quiz
+                  {t("tutor.weakTopicsTitle")}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {initialWeakTopics.map((c) => (
@@ -925,7 +949,7 @@ export function TutorView({
                   )
                 }
               >
-                Explain my weak topics
+                {t("tutor.explainWeakTopics")}
               </Button>
             </Card>
           )}
@@ -934,12 +958,10 @@ export function TutorView({
           {turns.length === 0 && (
             <Card className="flex flex-col gap-2 p-6">
               <p className="font-heading text-sm font-semibold text-ink">
-                Ask a question about your document
+                {t("tutor.emptyPromptTitle")}
               </p>
               <p className="text-xs text-ink-muted">
-                Choose a mode above (Ask, Simpler, Example, Steps, Technical,
-                Diagram, or Practice). Every answer cites real page numbers or
-                tells you honestly when something is missing from the file.
+                {t("tutor.emptyPromptText")}
               </p>
             </Card>
           )}
@@ -965,10 +987,10 @@ export function TutorView({
                     {turn.foundInDocument ? (
                       <Badge variant="success">
                         <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                        <span>Grounded in document</span>
+                        <span>{t("tutor.groundedBadge")}</span>
                       </Badge>
                     ) : (
-                      <Badge variant="warning">Not in document</Badge>
+                      <Badge variant="warning">{t("tutor.notInDocBadge")}</Badge>
                     )}
                     {turn.pageRefs.length > 0 && (
                       <Badge variant="primary">
@@ -1007,7 +1029,7 @@ export function TutorView({
                       sourceId={turn.messageId}
                       title={turn.question.slice(0, 80)}
                       disabled={!turn.messageId}
-                      label="Save note"
+                      label={t("tutor.saveNote")}
                       className="h-9 px-3"
                     />
                     <Button
@@ -1016,7 +1038,7 @@ export function TutorView({
                       className="h-9 px-3 text-xs"
                       onClick={() => void askTutor(turn.question, "simpler")}
                     >
-                      Explain more simply
+                      {t("tutor.explainSimpler")}
                     </Button>
                   </div>
                 </div>
@@ -1032,7 +1054,7 @@ export function TutorView({
 
                 {/* Part 1: From document (or honest notice if missing) */}
                 {turn.foundInDocument && turn.answer.fromDocument ? (
-                  <AnswerPartBlock part={turn.answer.fromDocument} />
+                  <AnswerPartBlock part={turn.answer.fromDocument} t={t} />
                 ) : (
                   <div className="rounded-control border border-warning/30 bg-warning-bg p-4 text-sm text-ink">
                     {turn.answer.note ??
@@ -1044,7 +1066,7 @@ export function TutorView({
                 {turn.foundInDocument && turn.answer.note && (
                   <div className="rounded-control border border-border-subtle bg-surface p-4">
                     <h3 className="mb-1 text-xs font-semibold text-ink">
-                      Note
+                      {t("tutor.note")}
                     </h3>
                     <p className="text-xs leading-relaxed text-ink-muted">
                       {turn.answer.note}
@@ -1057,17 +1079,17 @@ export function TutorView({
                   <div className="flex flex-col gap-3 rounded-control border border-border-subtle bg-surface/60 p-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="warning">
-                        General knowledge, not from your PDF
+                        {t("tutor.generalBadge")}
                       </Badge>
                     </div>
-                    <AnswerPartBlock part={turn.answer.generalKnowledge} />
+                    <AnswerPartBlock part={turn.answer.generalKnowledge} t={t} />
                   </div>
                 )}
 
                 {turn.answer.practiceQuestion && (
                   <div className="rounded-control border border-border-subtle bg-surface p-4">
                     <h3 className="mb-1 text-xs font-semibold text-ink">
-                      Practice Question
+                      {t("tutor.practiceQuestion")}
                     </h3>
                     <p className="text-sm text-ink">
                       {turn.answer.practiceQuestion}
@@ -1091,12 +1113,14 @@ export function TutorView({
           {/* Composer card */}
           <Card className="flex flex-col gap-3 p-4">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-ink-muted">Optional topic:</span>
+              <span className="text-xs text-ink-muted">
+                {t("tutor.optionalTopic")}
+              </span>
               <input
                 type="text"
                 value={topic}
                 onChange={(event) => setTopic(event.target.value)}
-                placeholder="e.g. ALU, Control Unit"
+                placeholder={t("tutor.topicPlaceholder")}
                 aria-label="Current study topic"
                 className="h-8 w-52 rounded-control border border-border-subtle bg-surface-muted px-2.5 text-xs text-ink placeholder:text-ink-muted focus:bg-card focus-visible:outline-2 focus-visible:outline-primary"
               />
@@ -1107,7 +1131,7 @@ export function TutorView({
                 ref={textareaRef}
                 value={composer}
                 onChange={(event) => setComposer(event.target.value)}
-                placeholder="Ask a question about your uploaded document..."
+                placeholder={t("tutor.composerPlaceholder")}
                 aria-label="Ask the AI Tutor"
                 maxLength={1000}
                 rows={2}
@@ -1154,7 +1178,7 @@ export function TutorView({
                 disabled={recording || transcribing}
                 className="h-11 px-4"
               >
-                <span>{sending ? "Asking..." : "Send"}</span>
+                <span>{sending ? t("tutor.asking") : t("tutor.send")}</span>
                 {!sending && <Send className="h-4 w-4" aria-hidden="true" />}
               </Button>
             </form>
@@ -1187,10 +1211,9 @@ export function TutorView({
               </button>
               <span className="text-[11px] leading-snug text-ink-muted">
                 <strong className="font-medium text-ink">
-                  Share questions anonymously
+                  {t("tutor.consentTitle")}
                 </strong>{" "}
-                — Help teachers spot common confusing topics. Your name, email,
-                and student ID are never shared. (Off by default.)
+                — {t("tutor.consentDesc")}
               </span>
             </div>
           </Card>

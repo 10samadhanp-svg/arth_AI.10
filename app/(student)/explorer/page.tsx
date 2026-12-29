@@ -1,7 +1,9 @@
 import { Suspense } from "react";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { ArrowRight, Network } from "lucide-react";
 import { Badge, Card } from "@/components/ui";
+import { UI_LANG_COOKIE, normalizeUiLanguage, translate } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 
 interface SavedDiagramRow {
@@ -22,6 +24,9 @@ async function SavedDiagramsSection() {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
+  const cookieStore = await cookies();
+  const lang = normalizeUiLanguage(cookieStore.get(UI_LANG_COOKIE)?.value);
+
   const { data } = await supabase
     .from("diagrams")
     .select("id, document_id, page_number, title, model, created_at")
@@ -36,20 +41,19 @@ async function SavedDiagramsSection() {
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2.5">
             <h1 className="font-heading text-2xl font-semibold tracking-tight text-ink">
-              Diagram Explorer
+              {translate(lang, "explorer.title")}
             </h1>
             <Badge variant="primary">{diagrams.length} saved</Badge>
           </div>
           <p className="text-sm text-ink-muted">
-            Click any analyzed diagram from your uploaded documents to explore
-            components, arrows, and narration.
+            {translate(lang, "explorer.subtitle")}
           </p>
         </div>
         <Link
           href="/studio"
           className="inline-flex h-10 items-center rounded-control border border-border-subtle bg-card px-4 text-sm font-medium text-ink hover:bg-surface-muted"
         >
-          Open Visual Studio
+          {translate(lang, "dashboard.openStudio")}
         </Link>
       </div>
 
@@ -57,24 +61,23 @@ async function SavedDiagramsSection() {
         <Card className="flex flex-col items-center gap-3 py-14 text-center">
           <Network className="h-8 w-8 text-ink-muted" aria-hidden="true" />
           <h2 className="font-heading text-lg font-semibold text-ink">
-            No analyzed diagrams yet
+            {translate(lang, "explorer.emptyTitle")}
           </h2>
           <p className="max-w-md text-sm text-ink-muted">
-            Open an uploaded document in Visual Studio and click Explore diagram
-            on any page to analyze and save it here.
+            {translate(lang, "explorer.emptyText")}
           </p>
           <div className="mt-1 flex flex-wrap gap-2">
             <Link
               href="/studio"
               className="inline-flex h-10 items-center rounded-control bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover"
             >
-              Go to Visual Studio
+              {translate(lang, "dashboard.openStudio")}
             </Link>
             <Link
               href="/dashboard"
               className="inline-flex h-10 items-center rounded-control border border-border-subtle bg-card px-4 text-sm font-medium text-ink hover:bg-surface-muted"
             >
-              Upload a document
+              {translate(lang, "common.uploadNewFile")}
             </Link>
           </div>
         </Card>
@@ -95,7 +98,7 @@ async function SavedDiagramsSection() {
                 href={`/explorer/${diagram.id}`}
                 className="mt-auto inline-flex items-center gap-1.5 border-t border-border-subtle pt-3 text-xs font-medium text-primary hover:text-primary-hover hover:underline"
               >
-                <span>Open Diagram Explorer</span>
+                <span>{translate(lang, "dashboard.openExplorer")}</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </Card>

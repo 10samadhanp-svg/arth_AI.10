@@ -1,7 +1,10 @@
 import { Suspense, type ReactNode } from "react";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout";
 import { LogoutButton } from "@/components/features/auth/logout-button";
+import { I18nProvider } from "@/components/i18n/i18n-provider";
+import { UI_LANG_COOKIE, normalizeUiLanguage } from "@/lib/i18n";
 import { getCurrentStudentProfile } from "@/lib/supabase/profile";
 import { connection } from "next/server";
 
@@ -12,17 +15,25 @@ async function StudentShell({ children }: { children: ReactNode }) {
     redirect("/login/student");
   }
 
+  const cookieStore = await cookies();
+  const cookieLang = cookieStore.get(UI_LANG_COOKIE)?.value;
+  const uiLanguage = cookieLang
+    ? normalizeUiLanguage(cookieLang)
+    : (profile.uiLanguage ?? "en");
+
   return (
-    <AppShell
-      user={{
-        name: profile.fullName,
-        subtitle: profile.subtitle,
-        initials: profile.initials,
-      }}
-      logoutSlot={<LogoutButton />}
-    >
-      {children}
-    </AppShell>
+    <I18nProvider initialLanguage={uiLanguage}>
+      <AppShell
+        user={{
+          name: profile.fullName,
+          subtitle: profile.subtitle,
+          initials: profile.initials,
+        }}
+        logoutSlot={<LogoutButton />}
+      >
+        {children}
+      </AppShell>
+    </I18nProvider>
   );
 }
 
