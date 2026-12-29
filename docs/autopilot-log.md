@@ -82,3 +82,23 @@ Order requested: `11, 19, 16, 17, 18, 12, 20, 14, 15`
 
 **Untested:**
 - Live Gemini output quality for `POST /api/diagram/generate`.
+
+---
+
+## Stage 17: Daily tracker and revision
+
+**Status:** DONE — committed on `autopilot` (`lint`, `tsc --noEmit`, `build` passed)
+**Built:**
+- `GET /api/tracker` (`app/api/tracker/route.ts`) — aggregates quizzes attempted per topic today, topics discussed in Tutor today (explicitly NOT marked learned without passing a quiz), weak/learned statuses, and 1/3/7-day due revisions using `Asia/Kolkata` time.
+- `POST /api/tracker/revise` (`app/api/tracker/revise/route.ts`) — generates a short summary and 3 revision questions strictly from saved explanations/document pages (with clear offline/saved fallback).
+- `<StudyTrackerCard />` (`components/features/dashboard/study-tracker-card.tsx`) mounted on `/dashboard`.
+- No database migration required.
+
+**Manual tests required:**
+- Complete a quiz and verify it appears under Today's Activity (IST) on `/dashboard`.
+- Confirm starting a Tutor chat alone shows under "Discussed in Tutor today" and does NOT mark a topic `learned`.
+- Test clicking **Revise (3 Qs)** on a due topic.
+
+**Untested:**
+- Live IST midnight rollover in a real browser session.
+- Live Gemini output quality for `POST /api/tracker/revise`.

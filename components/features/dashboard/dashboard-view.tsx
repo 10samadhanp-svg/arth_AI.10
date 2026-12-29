@@ -16,6 +16,7 @@ import {
 import { PageHeader } from "@/components/layout";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { Badge, Button, Card, ProgressBar } from "@/components/ui";
+import { StudyTrackerCard } from "./study-tracker-card";
 import {
   uploadAndProcessDocument,
   validateUploadFile,
@@ -535,6 +536,8 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
           </div>
         )}
       </section>
+
+      <StudyTrackerCard />
     </div>
   );
 }
