@@ -18,6 +18,7 @@ Order requested: `11, 19, 16, 17, 18, 12, 20, 14, 15`
 
 1. `supabase/migrations/004_ui_language.sql` — adds `profiles.ui_language` (`en | mr | hi`). *(Created before autopilot; not yet run by user.)*
 2. `supabase/migrations/005_stage14_bucket_limit.sql` — raises private `documents` storage bucket limit to 50 MB (`52428800` bytes). *(Or set it in Supabase Dashboard → Storage → `documents` → Edit bucket.)*
+3. `supabase/migrations/006_stage15_video_lessons.sql` — optional `video_lessons` table with owner-only RLS for persisting analyzed YouTube summaries. *(Page works without crashing even if not run yet.)*
 
 *(Additional migrations added during this autopilot run will be appended here.)*
 
@@ -171,3 +172,36 @@ Order requested: `11, 19, 16, 17, 18, 12, 20, 14, 15`
 
 **Untested:**
 - Live upload of a 40 MB / 80-page PDF against Supabase Storage.
+
+---
+
+## Stage 15: Video learning (15A complete, 15B deferred)
+
+**Status:** 15A DONE — committed on `autopilot` (all 11 unit tests, `lint`, `tsc --noEmit`, `build` passed; `40/40` routes)
+**Built (Stage 15A):**
+- `lib/video/youtube.ts` — strict URL parser accepting only public single-video YouTube URLs (`watch?v=`, `youtu.be/`, `shorts/`, `embed/`) and converting `MM:SS`/`HH:MM:SS` to seconds.
+- `tests/youtube.test.mjs` — unit tests for valid and rejected URLs and timestamp conversion.
+- `POST/GET /api/video/analyze` (`app/api/video/analyze/route.ts`) — enforces login, validates URL, checks `VIDEO_DAILY_LIMIT = 5` before Gemini and bumps only on success, sends `fileData: { fileUri, mimeType: "video/*" }`, returns clear errors for private/unavailable links, includes `"points may be missed"` disclaimer, and gracefully handles missing `video_lessons` table.
+- `/video` page (`app/(student)/video/page.tsx` + `components/features/video/video-view.tsx`), protected in `proxy.ts`, linked from `/dashboard`.
+- Added `supabase/migrations/006_stage15_video_lessons.sql` (not run automatically).
+- **Stage 15B (50 MB video file upload):** Intentionally deferred because the manual specifies *"15B (only after 15A passes)"* and live YouTube testing requires user verification with real Gemini calls.
+
+**Manual tests required:**
+- Run `006_stage15_video_lessons.sql` in Supabase SQL Editor.
+- Paste a public Computer Engineering YouTube lecture on `/video` and check that timestamp links jump to the right spot.
+- Paste a private/invalid link and verify a clear error appears.
+
+**Untested:**
+- Live Gemini YouTube video analysis response & accuracy (requires network/API call from the running app).
+- Stage 15B file upload via Gemini Files API (not yet built by design).
+
+---
+
+## Final Autopilot Check Summary
+- Branch: `autopilot` (NOT pushed, NOT deployed; `.env.local` untouched & ignored)
+- Migrations: old migrations untouched; RLS kept enabled on all tables; new SQL files added cleanly (`004`, `005`, `006`).
+- All 11 unit tests passed (`youtube`, `script-check`, `quiz`, `i18n`, `diagram`, `bundles`, `doubts`, `retrieval`, `tts-text`, `topics`, `coach`).
+- `npm.cmd run lint`: **0 errors**
+- `npx.cmd tsc --noEmit`: **0 errors**
+- `npm.cmd run build`: **0 errors** (`40/40` routes)
+- Failed / stashed stages: **None**

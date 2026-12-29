@@ -464,6 +464,28 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </Card>
+
+          <Card className="flex flex-col gap-3 p-6 md:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h3 className="font-heading text-base font-semibold text-ink">
+                  YouTube Video Learning
+                </h3>
+                <Badge variant="warning">Preview</Badge>
+              </div>
+              <Link
+                href="/video"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:text-primary-hover hover:underline"
+              >
+                <span>Open Video Summary</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+            <p className="text-sm text-ink-muted">
+              Paste a public YouTube lecture link to get timestamped sections
+              and key points.
+            </p>
+          </Card>
         </div>
       </section>
 
