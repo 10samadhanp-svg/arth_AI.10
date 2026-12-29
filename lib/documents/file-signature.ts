@@ -1,7 +1,7 @@
 export type AllowedFileType = "pdf" | "jpg" | "png";
 
-export const MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB
-export const MAX_PDF_PAGES = 20;
+export const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB (Supabase Free max per file)
+export const MAX_PDF_PAGES = 100;
 
 export function detectFileSignature(bytes: Uint8Array): AllowedFileType | null {
   if (bytes.length < 4) return null;

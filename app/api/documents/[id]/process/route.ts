@@ -210,11 +210,23 @@ export async function POST(request: Request, context: RouteContext) {
       throw new ApiError("SERVER", "Could not save extracted pages.", true);
     }
 
+    // Count ALL saved pages so resumable batch processing sets the true total page_count.
+    const { count: totalSavedCount } = await supabase
+      .from("document_pages")
+      .select("page_number", { count: "exact", head: true })
+      .eq("document_id", id)
+      .eq("user_id", user.id);
+
+    const effectivePageCount =
+      typeof totalSavedCount === "number" && totalSavedCount > 0
+        ? totalSavedCount
+        : rowsToUpsert.length;
+
     const { error: updateDocError } = await supabase
       .from("documents")
       .update({
         status: "ready",
-        page_count: rowsToUpsert.length,
+        page_count: effectivePageCount,
         error_message: null,
       })
       .eq("id", id)
@@ -227,7 +239,7 @@ export async function POST(request: Request, context: RouteContext) {
 
     return NextResponse.json({
       status: "ready",
-      pageCount: rowsToUpsert.length,
+      pageCount: effectivePageCount,
       pagesNeedingReview,
     });
   } catch (error) {

@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     if (body.sizeBytes > MAX_FILE_SIZE_BYTES) {
       throw new ApiError(
         "FILE_TOO_LARGE",
-        "File is larger than the 15 MB limit.",
+        "File is larger than the 50 MB limit.",
         false
       );
     }

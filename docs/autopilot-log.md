@@ -17,6 +17,7 @@ Order requested: `11, 19, 16, 17, 18, 12, 20, 14, 15`
 ## SQL Migrations to Run Manually (in order)
 
 1. `supabase/migrations/004_ui_language.sql` — adds `profiles.ui_language` (`en | mr | hi`). *(Created before autopilot; not yet run by user.)*
+2. `supabase/migrations/005_stage14_bucket_limit.sql` — raises private `documents` storage bucket limit to 50 MB (`52428800` bytes). *(Or set it in Supabase Dashboard → Storage → `documents` → Edit bucket.)*
 
 *(Additional migrations added during this autopilot run will be appended here.)*
 
@@ -151,3 +152,22 @@ Order requested: `11, 19, 16, 17, 18, 12, 20, 14, 15`
 
 **Untested:**
 - Visual screenshot / contrast audit at `390px`, `768px`, and desktop.
+
+---
+
+## Stage 14: Larger documents (50 MB, up to 100 pages)
+
+**Status:** DONE — committed on `autopilot` (`i18n.test.mjs`, `lint`, `tsc --noEmit`, `build` passed)
+**Built:**
+- Raised `MAX_FILE_SIZE_BYTES` to `50 MB` and `MAX_PDF_PAGES` to `100` in `lib/documents/file-signature.ts` (shared by browser validation, `POST /api/documents`, and `POST /api/documents/[id]/process`).
+- Updated `lib/documents/process-client.ts` to save pages in **batches of 10** during both upload and retry, skipping already-saved `page_number` rows on retry/resume.
+- Fixed `app/api/documents/[id]/process/route.ts` to count ALL saved `document_pages` rows so batch saving stores the true total `page_count`.
+- Updated UI copy in `lib/i18n/{en,mr,hi}.ts`.
+- Added `supabase/migrations/005_stage14_bucket_limit.sql` (not run automatically).
+
+**Manual tests required:**
+- Run `005_stage14_bucket_limit.sql` in Supabase SQL Editor (or set bucket limit to 50 MB in Storage UI).
+- Test uploading a 40 MB PDF (should succeed), a 55 MB file (should reject clearly), and retrying a partially processed PDF (should skip already saved pages).
+
+**Untested:**
+- Live upload of a 40 MB / 80-page PDF against Supabase Storage.

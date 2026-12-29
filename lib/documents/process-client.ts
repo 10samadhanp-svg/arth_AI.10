@@ -31,6 +31,7 @@ export interface ClientApiError {
 const MAX_RENDER_WIDTH_PX = 1600;
 const MIN_PDF_TEXT_CHARS = 30;
 const MIN_TESSERACT_CONFIDENCE = 60;
+const PROCESS_BATCH_SIZE = 10;
 
 async function readApiError(response: Response): Promise<ClientApiError> {
   try {
@@ -61,7 +62,7 @@ export async function validateUploadFile(file: File): Promise<AllowedFileType> {
   }
 
   if (file.size > MAX_FILE_SIZE_BYTES) {
-    throwApiError("FILE_TOO_LARGE", "File is larger than the 15 MB limit.");
+    throwApiError("FILE_TOO_LARGE", "File is larger than the 50 MB limit.");
   }
 
   const extType = extensionToAllowedType(file.name);
@@ -144,7 +145,17 @@ async function extractAndUploadPages(params: {
   fileBlob: Blob;
   fileType: AllowedFileType;
   userId: string;
+  existingPageNumbers?: Set<number>;
   onProgress: (p: ProcessProgress) => void;
+  onBatchReady?: (
+    batch: Array<{
+      pageNumber: number;
+      text: string;
+      imagePath: string;
+      textSource: "pdf" | "tesseract" | "gemini";
+      needsOcr: boolean;
+    }>
+  ) => Promise<void>;
 }): Promise<{
   pages: Array<{
     pageNumber: number;
@@ -155,7 +166,15 @@ async function extractAndUploadPages(params: {
   }>;
   truncatedNotice?: string;
 }> {
-  const { documentId, fileBlob, fileType, userId, onProgress } = params;
+  const {
+    documentId,
+    fileBlob,
+    fileType,
+    userId,
+    existingPageNumbers,
+    onProgress,
+    onBatchReady,
+  } = params;
   const supabase = createClient();
 
   const pages: Array<{
@@ -199,7 +218,18 @@ async function extractAndUploadPages(params: {
         ? `This PDF has ${totalPages} pages. Only the first ${MAX_PDF_PAGES} pages are processed.`
         : undefined;
 
+    let pendingBatch: typeof pages = [];
     for (let pageNumber = 1; pageNumber <= pagesToProcess; pageNumber += 1) {
+      if (existingPageNumbers?.has(pageNumber)) {
+        const progressBase = 25 + Math.round((pageNumber / pagesToProcess) * 55);
+        onProgress({
+          label: `Skipping already processed page ${pageNumber} of ${pagesToProcess}...`,
+          percent: progressBase,
+          warning: truncatedNotice,
+        });
+        continue;
+      }
+
       const progressBase = 25 + Math.round(((pageNumber - 1) / pagesToProcess) * 55);
       onProgress({
         label: `Extracting page ${pageNumber} of ${pagesToProcess}...`,
@@ -257,7 +287,18 @@ async function extractAndUploadPages(params: {
       }
 
       const imagePath = await uploadPagePng(pageNumber, pngBlob);
-      pages.push({ pageNumber, text: finalText, imagePath, textSource, needsOcr });
+      const entry = { pageNumber, text: finalText, imagePath, textSource, needsOcr };
+      pages.push(entry);
+      pendingBatch.push(entry);
+
+      if (onBatchReady && pendingBatch.length >= PROCESS_BATCH_SIZE) {
+        await onBatchReady(pendingBatch);
+        pendingBatch = [];
+      }
+    }
+
+    if (onBatchReady && pendingBatch.length > 0) {
+      await onBatchReady(pendingBatch);
     }
 
     return { pages, truncatedNotice };
@@ -340,43 +381,57 @@ export async function uploadAndProcessDocument(params: {
     throw new Error("Could not upload file to private storage. Please try again.");
   }
 
+  let latestPageCount = 0;
+  const allReviewPages = new Set<number>();
+
+  const saveBatch = async (
+    batch: Array<{
+      pageNumber: number;
+      text: string;
+      imagePath: string;
+      textSource: "pdf" | "tesseract" | "gemini";
+      needsOcr: boolean;
+    }>
+  ) => {
+    const batchRes = await fetch(`/api/documents/${documentId}/process`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pages: batch }),
+    });
+    if (!batchRes.ok) {
+      const apiErr = await readApiError(batchRes);
+      throwApiError(apiErr.code, apiErr.message);
+    }
+    const batchData = (await batchRes.json()) as {
+      pageCount: number;
+      pagesNeedingReview: number[];
+    };
+    latestPageCount = Math.max(latestPageCount, batchData.pageCount ?? 0);
+    for (const num of batchData.pagesNeedingReview ?? []) {
+      allReviewPages.add(num);
+    }
+  };
+
   const { pages, truncatedNotice } = await extractAndUploadPages({
     documentId,
     fileBlob: file,
     fileType,
     userId: user.id,
     onProgress,
+    onBatchReady: saveBatch,
   });
 
-  onProgress({
-    label: "Saving extracted pages...",
-    percent: 88,
-    warning: truncatedNotice,
-  });
-
-  const processRes = await fetch(`/api/documents/${documentId}/process`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pages }),
-  });
-
-  if (!processRes.ok) {
-    const apiErr = await readApiError(processRes);
-    throwApiError(apiErr.code, apiErr.message);
+  // For single images (no batch callback fired inside extractAndUploadPages), save once here.
+  if (fileType !== "pdf" && pages.length > 0) {
+    await saveBatch(pages);
   }
-
-  const processData = (await processRes.json()) as {
-    status: string;
-    pageCount: number;
-    pagesNeedingReview: number[];
-  };
 
   onProgress({ label: "Ready!", percent: 100, warning: truncatedNotice });
 
   return {
     documentId,
-    pageCount: processData.pageCount,
-    pagesNeedingReview: processData.pagesNeedingReview ?? [],
+    pageCount: Math.max(latestPageCount, pages.length),
+    pagesNeedingReview: Array.from(allReviewPages).sort((a, b) => a - b),
     truncatedNotice,
   };
 }
@@ -404,43 +459,85 @@ export async function retryProcessDocument(params: {
   }
   const fileBlob = await fileRes.blob();
 
+  // Check which pages were already saved so processing resumes instead of restarting at page 1.
+  const existingPageNumbers = new Set<number>();
+  try {
+    const existingRes = await fetch(`/api/documents/${documentId}`);
+    if (existingRes.ok) {
+      const existingJson = (await existingRes.json()) as {
+        pages?: Array<{ pageNumber: number; text?: string }>;
+      };
+      for (const p of existingJson.pages ?? []) {
+        if (typeof p.pageNumber === "number" && (p.text ?? "").trim().length > 0) {
+          existingPageNumbers.add(p.pageNumber);
+        }
+      }
+    }
+  } catch {
+    // Fall back to full re-processing if metadata fetch fails.
+  }
+
+  let latestPageCount = existingPageNumbers.size;
+  const allReviewPages = new Set<number>();
+
+  const saveBatch = async (
+    batch: Array<{
+      pageNumber: number;
+      text: string;
+      imagePath: string;
+      textSource: "pdf" | "tesseract" | "gemini";
+      needsOcr: boolean;
+    }>
+  ) => {
+    const batchRes = await fetch(`/api/documents/${documentId}/process`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pages: batch }),
+    });
+    if (!batchRes.ok) {
+      const apiErr = await readApiError(batchRes);
+      throwApiError(apiErr.code, apiErr.message);
+    }
+    const batchData = (await batchRes.json()) as {
+      pageCount: number;
+      pagesNeedingReview: number[];
+    };
+    latestPageCount = Math.max(latestPageCount, batchData.pageCount ?? 0);
+    for (const num of batchData.pagesNeedingReview ?? []) {
+      allReviewPages.add(num);
+    }
+  };
+
   const { pages, truncatedNotice } = await extractAndUploadPages({
     documentId,
     fileBlob,
     fileType,
     userId: user.id,
+    existingPageNumbers,
     onProgress,
+    onBatchReady: saveBatch,
   });
 
-  onProgress({
-    label: "Saving extracted pages...",
-    percent: 88,
-    warning: truncatedNotice,
-  });
-
-  const processRes = await fetch(`/api/documents/${documentId}/process`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pages }),
-  });
-
-  if (!processRes.ok) {
-    const apiErr = await readApiError(processRes);
-    throwApiError(apiErr.code, apiErr.message);
+  if (fileType !== "pdf" && pages.length > 0) {
+    await saveBatch(pages);
   }
 
-  const processData = (await processRes.json()) as {
-    status: string;
-    pageCount: number;
-    pagesNeedingReview: number[];
-  };
+  if (pages.length === 0 && existingPageNumbers.size > 0) {
+    onProgress({ label: "All pages already processed!", percent: 100, warning: truncatedNotice });
+    return {
+      documentId,
+      pageCount: latestPageCount,
+      pagesNeedingReview: [],
+      truncatedNotice,
+    };
+  }
 
   onProgress({ label: "Ready!", percent: 100, warning: truncatedNotice });
 
   return {
     documentId,
-    pageCount: processData.pageCount,
-    pagesNeedingReview: processData.pagesNeedingReview ?? [],
+    pageCount: Math.max(latestPageCount, pages.length),
+    pagesNeedingReview: Array.from(allReviewPages).sort((a, b) => a - b),
     truncatedNotice,
   };
 }
