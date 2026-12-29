@@ -7,6 +7,7 @@ import {
   Noto_Sans_Kannada,
   Source_Code_Pro,
 } from "next/font/google";
+import { ServiceWorkerRegister } from "@/components/offline/sw-register";
 import "./globals.css";
 
 const monaSans = Mona_Sans({
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${monaSans.variable} ${commissioner.variable} ${sourceCodePro.variable} ${notoDevanagari.variable} ${notoGujarati.variable} ${notoKannada.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-surface font-sans text-ink flex flex-col">
+        <ServiceWorkerRegister />
         {children}
       </body>
     </html>

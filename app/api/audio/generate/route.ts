@@ -3,15 +3,37 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/lib/api/auth";
 import { ApiError, errorResponse } from "@/lib/api/errors";
-import { AUDIO_DAILY_LIMIT, bumpDailyUsage } from "@/lib/api/quota";
+import {
+  AUDIO_DAILY_LIMIT,
+  bumpDailyUsage,
+  checkDailyQuotaAvailable,
+} from "@/lib/api/quota";
 import { parseJson } from "@/lib/api/validate";
 import { generateSpeechWithGeminiTts } from "@/lib/ai/gemini";
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from "@/lib/ai/schemas";
-import { buildTutorSpeechText } from "@/lib/audio/tts-text";
+import { buildTutorSpeechText, sanitizeForSpeech } from "@/lib/audio/tts-text";
 
-const audioGenerateRequestSchema = z.object({
+const EXPLANATION_PARTS = [
+  "localized",
+  "simpleEnglish",
+  "analogy",
+  "takeaway",
+  "original",
+] as const;
+
+const explanationAudioSchema = z.object({
+  explanationId: z.string().uuid("Invalid explanation ID."),
+  part: z.enum(EXPLANATION_PARTS).default("localized"),
+});
+
+const messageAudioSchema = z.object({
   messageId: z.string().uuid("Invalid message ID."),
 });
+
+const audioGenerateRequestSchema = z.union([
+  explanationAudioSchema,
+  messageAudioSchema,
+]);
 
 const SIGNED_URL_TTL_SECONDS = 3600;
 
@@ -26,55 +48,110 @@ export async function POST(request: Request) {
     const { supabase, user } = await requireUser();
     const body = await parseJson(request, audioGenerateRequestSchema);
 
-    // Check message ownership (must belong to the signed-in user)
-    const { data: message, error: msgError } = await supabase
-      .from("messages")
-      .select("id, conversation_id, role, content")
-      .eq("id", body.messageId)
-      .eq("user_id", user.id)
-      .maybeSingle();
+    let language: SupportedLanguage = "en";
+    let speechText = "";
+    let folder = "";
+    let cacheKeyBase = "";
+    let explanationToUpdate: { id: string; part: string } | null = null;
 
-    if (msgError) {
-      console.error("Failed to load message for audio:", msgError);
-      throw new ApiError("SERVER", "Could not load message.", true);
-    }
-    if (!message || message.role !== "assistant") {
-      throw new ApiError("NOT_FOUND", "Tutor answer not found.", false);
-    }
+    if ("explanationId" in body) {
+      // Saved Concept Bridge explanation (Section E contract)
+      const { data: explanation, error: expError } = await supabase
+        .from("explanations")
+        .select("id, document_id, language, content")
+        .eq("id", body.explanationId)
+        .eq("user_id", user.id)
+        .maybeSingle();
 
-    // Load parent conversation to get document_id (for storage path) and language
-    const { data: conv, error: convError } = await supabase
-      .from("conversations")
-      .select("id, document_id, language")
-      .eq("id", message.conversation_id)
-      .eq("user_id", user.id)
-      .maybeSingle();
+      if (expError) {
+        console.error("Failed to load explanation for audio:", expError);
+        throw new ApiError("SERVER", "Could not load explanation.", true);
+      }
+      if (!explanation) {
+        throw new ApiError("NOT_FOUND", "Explanation not found.", false);
+      }
 
-    if (convError) {
-      console.error("Failed to load conversation for audio:", convError);
-      throw new ApiError("SERVER", "Could not load conversation.", true);
-    }
-    if (!conv || !conv.document_id) {
-      throw new ApiError("NOT_FOUND", "Conversation not found.", false);
-    }
+      const content =
+        explanation.content && typeof explanation.content === "object"
+          ? (explanation.content as Record<string, unknown>)
+          : null;
+      const rawPart = content ? content[body.part] : null;
+      const text = typeof rawPart === "string" ? rawPart : "";
 
-    const language = normalizeLanguage(conv.language);
-    const speechText = buildTutorSpeechText(message.content, language);
-    if (!speechText) {
-      throw new ApiError(
-        "VALIDATION",
-        "This tutor answer has no readable text to speak.",
-        false
-      );
+      language =
+        body.part === "simpleEnglish" || body.part === "original"
+          ? "en"
+          : normalizeLanguage(explanation.language);
+      speechText = sanitizeForSpeech(text, language);
+      if (!speechText) {
+        throw new ApiError(
+          "VALIDATION",
+          "This explanation section has no readable text to speak.",
+          false
+        );
+      }
+
+      const docId =
+        typeof explanation.document_id === "string" && explanation.document_id
+          ? explanation.document_id
+          : null;
+      folder = docId ? `${user.id}/${docId}/audio` : `${user.id}/audio`;
+      cacheKeyBase = `exp|${body.explanationId}|${body.part}`;
+      if (body.part === "localized") {
+        explanationToUpdate = { id: body.explanationId, part: body.part };
+      }
+    } else {
+      // Saved AI Tutor assistant message
+      const { data: message, error: msgError } = await supabase
+        .from("messages")
+        .select("id, conversation_id, role, content")
+        .eq("id", body.messageId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (msgError) {
+        console.error("Failed to load message for audio:", msgError);
+        throw new ApiError("SERVER", "Could not load message.", true);
+      }
+      if (!message || message.role !== "assistant") {
+        throw new ApiError("NOT_FOUND", "Tutor answer not found.", false);
+      }
+
+      const { data: conv, error: convError } = await supabase
+        .from("conversations")
+        .select("id, document_id, language")
+        .eq("id", message.conversation_id)
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (convError) {
+        console.error("Failed to load conversation for audio:", convError);
+        throw new ApiError("SERVER", "Could not load conversation.", true);
+      }
+      if (!conv || !conv.document_id) {
+        throw new ApiError("NOT_FOUND", "Conversation not found.", false);
+      }
+
+      language = normalizeLanguage(conv.language);
+      speechText = buildTutorSpeechText(message.content, language);
+      if (!speechText) {
+        throw new ApiError(
+          "VALIDATION",
+          "This tutor answer has no readable text to speak.",
+          false
+        );
+      }
+
+      folder = `${user.id}/${conv.document_id}/audio`;
+      cacheKeyBase = `msg|${body.messageId}`;
     }
 
     const ttsModel = process.env.GEMINI_TTS_MODEL?.trim() ?? "";
     const hash = createHash("sha256")
-      .update(`v1|${body.messageId}|${language}|${ttsModel}|${speechText}`)
+      .update(`v1|${cacheKeyBase}|${language}|${ttsModel}|${speechText}`)
       .digest("hex")
       .slice(0, 32);
 
-    const folder = `${user.id}/${conv.document_id}/audio`;
     const fileName = `${hash}.wav`;
     const storagePath = `${folder}/${fileName}`;
 
@@ -101,8 +178,9 @@ export async function POST(request: Request) {
       }
     }
 
-    // Charge 1 of 10 daily audio generations only when generating new speech
-    await bumpDailyUsage({
+    // Check daily limit BEFORE calling Gemini, but do NOT increment yet so failed
+    // generations never count against the student's quota.
+    await checkDailyQuotaAvailable({
       userId: user.id,
       kind: "audio_tts",
       limit: AUDIO_DAILY_LIMIT,
@@ -151,6 +229,25 @@ export async function POST(request: Request) {
           "Could not save generated audio to storage.",
           true
         );
+      }
+    }
+
+    // Only increment daily quota after Gemini + upload succeed
+    await bumpDailyUsage({
+      userId: user.id,
+      kind: "audio_tts",
+      limit: AUDIO_DAILY_LIMIT,
+    });
+
+    // Best-effort save of audio_path on the explanation row
+    if (explanationToUpdate) {
+      const { error: pathErr } = await supabase
+        .from("explanations")
+        .update({ audio_path: storagePath })
+        .eq("id", explanationToUpdate.id)
+        .eq("user_id", user.id);
+      if (pathErr) {
+        console.warn("Could not save audio_path on explanation:", pathErr.message);
       }
     }
 

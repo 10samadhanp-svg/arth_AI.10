@@ -9,6 +9,7 @@ export const EXPLAIN_DAILY_LIMIT = 40;
 export const TUTOR_DAILY_LIMIT = 40;
 export const TRANSCRIBE_DAILY_LIMIT = 40;
 export const AUDIO_DAILY_LIMIT = 10;
+export const QUIZ_DAILY_LIMIT = 10;
 
 export interface QuotaCheckResult {
   used: number;
@@ -18,6 +19,46 @@ export interface QuotaCheckResult {
 
 function getTodayUtcDate(): string {
   return new Date().toISOString().slice(0, 10);
+}
+
+/**
+ * Checks whether the user still has room under their daily limit WITHOUT
+ * incrementing `ai_usage`. Use before expensive AI calls so failed calls
+ * are never counted against the user's quota.
+ */
+export async function checkDailyQuotaAvailable(params: {
+  userId: string;
+  kind: string;
+  limit: number;
+}): Promise<void> {
+  const { userId, kind, limit } = params;
+  const day = getTodayUtcDate();
+  const admin = createAdminClient();
+
+  const { data: existing, error: readError } = await admin
+    .from("ai_usage")
+    .select("count")
+    .eq("user_id", userId)
+    .eq("day", day)
+    .eq("kind", kind)
+    .maybeSingle();
+
+  if (readError) {
+    throw new ApiError(
+      "SERVER",
+      "Could not check today's AI usage limit. Make sure ai_usage table grants are configured.",
+      false
+    );
+  }
+
+  const currentCount = typeof existing?.count === "number" ? existing.count : 0;
+  if (currentCount >= limit) {
+    throw new ApiError(
+      "AI_QUOTA",
+      "Today's AI limit is reached. Saved content still works.",
+      false
+    );
+  }
 }
 
 /**

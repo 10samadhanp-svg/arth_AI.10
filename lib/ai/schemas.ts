@@ -61,6 +61,7 @@ export type TutorMode = (typeof TUTOR_MODES)[number];
 export const tutorChatRequestSchema = z.object({
   conversationId: z.string().uuid().nullable().optional(),
   documentId: z.string().uuid(),
+  quizId: z.string().uuid().nullable().optional(),
   topic: z.string().trim().max(160).nullable().optional(),
   message: z
     .string()

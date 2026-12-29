@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -17,7 +17,6 @@ import { PageHeader } from "@/components/layout";
 import { Badge, Button, Card, ProgressBar } from "@/components/ui";
 import { CpuDiagram } from "@/components/features/cpu/cpu-diagram";
 import {
-  CONTINUE_LEARNING,
   DASHBOARD_CPU_CALLOUTS,
   type DemoLanguage,
 } from "@/lib/demo-data";
@@ -26,6 +25,17 @@ import {
   validateUploadFile,
   type ProcessProgress,
 } from "@/lib/documents/process-client";
+
+interface ContinueLearningItem {
+  id: string;
+  title: string;
+  subject: string;
+  meta: string;
+  badge: string;
+  href: string;
+  actionLabel: string;
+  createdAt: string;
+}
 
 export interface DashboardViewProps {
   firstName?: string;
@@ -40,6 +50,82 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
   const [progress, setProgress] = useState<ProcessProgress | null>(null);
   const [processing, setProcessing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<{ code: string; message: string } | null>(null);
+  const [continueItems, setContinueItems] = useState<ContinueLearningItem[]>([]);
+  const [continueLoaded, setContinueLoaded] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([fetch("/api/documents"), fetch("/api/bundles")])
+      .then(async ([docsRes, bundlesRes]) => {
+        const docsJson = docsRes.ok
+          ? ((await docsRes.json()) as {
+              documents?: Array<{
+                id: string;
+                title: string;
+                subject: string;
+                status: string;
+                pageCount: number;
+                createdAt: string;
+              }>;
+            })
+          : { documents: [] };
+        const bundlesJson = bundlesRes.ok
+          ? ((await bundlesRes.json()) as {
+              bundles?: Array<{
+                id: string;
+                title: string;
+                subject: string;
+                itemType: string;
+                openHref: string;
+                createdAt: string;
+              }>;
+            })
+          : { bundles: [] };
+
+        if (!active) return;
+
+        const merged: ContinueLearningItem[] = [
+          ...(docsJson.documents ?? []).map((doc) => ({
+            id: `doc-${doc.id}`,
+            title: doc.title,
+            subject: doc.subject,
+            meta: `${doc.pageCount} ${doc.pageCount === 1 ? "page" : "pages"} · ${doc.status}`,
+            badge: "Document",
+            href: `/studio/${doc.id}`,
+            actionLabel: "Resume",
+            createdAt: doc.createdAt,
+          })),
+          ...(bundlesJson.bundles ?? []).map((b) => ({
+            id: `bundle-${b.id}`,
+            title: b.title,
+            subject: b.subject,
+            meta: `Saved ${b.itemType}`,
+            badge: "Saved",
+            href: b.openHref,
+            actionLabel: "Open",
+            createdAt: b.createdAt,
+          })),
+        ];
+
+        merged.sort((a, b) => {
+          const tA = new Date(a.createdAt).getTime() || 0;
+          const tB = new Date(b.createdAt).getTime() || 0;
+          return tB - tA;
+        });
+
+        setContinueItems(merged.slice(0, 3));
+      })
+      .catch(() => {
+        // Leave Continue Learning empty if offline or unavailable.
+      })
+      .finally(() => {
+        if (active) setContinueLoaded(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleFileChosen = async (file: File | undefined) => {
     setErrorMsg(null);
@@ -390,50 +476,73 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
         </div>
       </section>
 
-      {/* Continue Learning */}
+      {/* Continue Learning (real data) */}
       <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <h2 className="font-heading text-lg font-semibold text-ink">
               Continue Learning
             </h2>
-            <Badge variant="neutral">Demo data</Badge>
           </div>
+          <Link
+            href="/library"
+            className="text-xs font-medium text-primary hover:text-primary-hover hover:underline"
+          >
+            View My Library
+          </Link>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-3">
-          {CONTINUE_LEARNING.map((item) => (
-            <Card key={item.id} className="flex flex-col gap-4 p-5">
-              <div className="flex items-center justify-between gap-2">
-                <Badge variant="primary">{item.subject}</Badge>
-                <span className="font-mono text-xs text-ink-muted">
-                  {item.progress}%
-                </span>
-              </div>
+        {!continueLoaded ? (
+          <div className="grid gap-5 md:grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <div
+                key={i}
+                className="h-36 animate-pulse rounded-card border border-border-subtle bg-card"
+              />
+            ))}
+          </div>
+        ) : continueItems.length === 0 ? (
+          <Card className="flex flex-col items-center gap-2.5 py-10 text-center">
+            <BookOpen className="h-6 w-6 text-ink-muted" aria-hidden="true" />
+            <p className="font-heading text-base font-semibold text-ink">
+              Nothing saved yet
+            </p>
+            <p className="max-w-md text-xs text-ink-muted">
+              Upload a PDF or diagram above to start studying. Your recent
+              documents and saved library items will appear here.
+            </p>
+          </Card>
+        ) : (
+          <div className="grid gap-5 md:grid-cols-3">
+            {continueItems.map((item) => (
+              <Card key={item.id} className="flex flex-col gap-4 p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <Badge variant="primary">{item.subject}</Badge>
+                  <Badge variant="neutral">{item.badge}</Badge>
+                </div>
 
-              <div className="flex flex-col gap-1">
-                <h3 className="font-heading text-base font-semibold text-ink">
-                  {item.title}
-                </h3>
-                <p className="text-xs text-ink-muted">{item.meta}</p>
-              </div>
+                <div className="flex flex-col gap-1">
+                  <h3 className="font-heading text-base font-semibold text-ink">
+                    {item.title}
+                  </h3>
+                  <p className="text-xs text-ink-muted">{item.meta}</p>
+                </div>
 
-              <ProgressBar value={item.progress} tone="primary" />
-
-              <div className="mt-auto flex items-center justify-between text-xs">
-                <span className="text-ink-muted">
-                  Completion: {item.progress}%
-                </span>
-                <Link
-                  href={item.href}
-                  className="font-medium text-primary hover:text-primary-hover hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                >
-                  Resume
-                </Link>
-              </div>
-            </Card>
-          ))}
-        </div>
+                <div className="mt-auto flex items-center justify-between border-t border-border-subtle pt-3 text-xs">
+                  <span className="text-ink-muted">
+                    {new Date(item.createdAt).toLocaleDateString()}
+                  </span>
+                  <Link
+                    href={item.href}
+                    className="font-medium text-primary hover:text-primary-hover hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    {item.actionLabel}
+                  </Link>
+                </div>
+              </Card>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

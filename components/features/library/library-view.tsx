@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   BookOpen,
+  Check,
+  Download,
   FileText,
   GitFork,
   LayoutGrid,
@@ -12,15 +14,21 @@ import {
   Search,
   StickyNote,
   Trash2,
+  WifiOff,
 } from "lucide-react";
 import { Badge, Button, Card, Modal } from "@/components/ui";
+import { AudioPlayer } from "@/components/learning/audio-player";
 import {
-  LIBRARY_RESOURCES,
-  type LibraryCategory,
-  type LibraryResource,
-} from "@/lib/demo-data";
+  getBundleSummary,
+  type BundleItemType,
+} from "@/lib/bundles/snapshot";
+import {
+  downloadAndSaveBundle,
+  getDownloadedBundleIds,
+} from "@/lib/offline/store";
 
-type TabFilter = "all" | LibraryCategory;
+type TabFilter = "all" | BundleItemType;
+type SortOption = "newest" | "oldest" | "title";
 
 interface UploadedDocumentSummary {
   id: string;
@@ -31,15 +39,28 @@ interface UploadedDocumentSummary {
   createdAt: string;
 }
 
+interface SavedBundleItem {
+  id: string;
+  documentId: string | null;
+  itemType: BundleItemType;
+  title: string;
+  subject: string;
+  content: Record<string, unknown> | null;
+  previewImageUrl: string | null;
+  audioUrl: string | null;
+  openHref: string;
+  createdAt: string;
+}
+
 const TABS: Array<{ id: TabFilter; label: string }> = [
-  { id: "all", label: "All Resources" },
+  { id: "all", label: "All Saved" },
   { id: "lesson", label: "Lessons" },
   { id: "diagram", label: "Diagrams" },
   { id: "concept", label: "Concept Bridges" },
   { id: "note", label: "Saved Notes" },
 ];
 
-const CATEGORY_LABEL: Record<LibraryCategory, string> = {
+const CATEGORY_LABEL: Record<BundleItemType, string> = {
   lesson: "Lesson",
   diagram: "Diagram",
   concept: "Concept Bridge",
@@ -53,13 +74,6 @@ const CATEGORY_ICON = {
   note: StickyNote,
 };
 
-const SUBJECTS = [
-  "All Subjects",
-  "Computer Organization",
-  "Digital Logic & COA",
-  "Operating Systems",
-];
-
 function formatDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
@@ -70,82 +84,201 @@ function formatDate(iso: string): string {
   });
 }
 
+function getPreviewHighlights(item: SavedBundleItem): string[] {
+  const c = item.content ?? {};
+  if (item.itemType === "lesson") {
+    const out: string[] = [];
+    if (typeof c.fileType === "string") {
+      out.push(`Format: ${c.fileType.toUpperCase()}`);
+    }
+    if (typeof c.pageCount === "number") {
+      out.push(`${c.pageCount} ${c.pageCount === 1 ? "page" : "pages"} extracted`);
+    }
+    return out;
+  }
+  if (item.itemType === "diagram") {
+    const names = Array.isArray(c.componentNames)
+      ? c.componentNames.filter((n): n is string => typeof n === "string")
+      : [];
+    return names.slice(0, 6);
+  }
+  if (item.itemType === "concept") {
+    const out: string[] = [];
+    if (typeof c.takeaway === "string" && c.takeaway.trim()) {
+      out.push(c.takeaway.trim());
+    }
+    if (typeof c.analogy === "string" && c.analogy.trim()) {
+      out.push(`Analogy: ${c.analogy.trim()}`);
+    }
+    return out;
+  }
+  // note
+  const fromDoc = c.fromDocument as { takeaway?: unknown } | null | undefined;
+  const gen = c.generalKnowledge as { takeaway?: unknown } | null | undefined;
+  const out: string[] = [];
+  if (fromDoc && typeof fromDoc.takeaway === "string" && fromDoc.takeaway.trim()) {
+    out.push(fromDoc.takeaway.trim());
+  }
+  if (gen && typeof gen.takeaway === "string" && gen.takeaway.trim()) {
+    out.push(gen.takeaway.trim());
+  }
+  if (typeof c.practiceQuestion === "string" && c.practiceQuestion.trim()) {
+    out.push(`Practice: ${c.practiceQuestion.trim()}`);
+  }
+  return out;
+}
+
 export function LibraryView() {
   const [uploadedDocs, setUploadedDocs] = useState<UploadedDocumentSummary[]>([]);
-  const [docsLoading, setDocsLoading] = useState(true);
-  const [docsError, setDocsError] = useState<string | null>(null);
+  const [bundles, setBundles] = useState<SavedBundleItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
   const [docToDelete, setDocToDelete] = useState<UploadedDocumentSummary | null>(
     null
   );
   const [deletingDoc, setDeletingDoc] = useState(false);
 
-  const [items, setItems] = useState<LibraryResource[]>(LIBRARY_RESOURCES);
+  const [bundleToDelete, setBundleToDelete] = useState<SavedBundleItem | null>(
+    null
+  );
+  const [deletingBundle, setDeletingBundle] = useState(false);
+
+  const [downloadedIds, setDownloadedIds] = useState<Set<string>>(new Set());
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<{
+    bundleId: string;
+    message: string;
+  } | null>(null);
+
   const [activeTab, setActiveTab] = useState<TabFilter>("all");
   const [query, setQuery] = useState("");
   const [subject, setSubject] = useState("All Subjects");
+  const [sortBy, setSortBy] = useState<SortOption>("newest");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
-  const [selectedId, setSelectedId] = useState<string>(LIBRARY_RESOURCES[0].id);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const loadDocuments = useCallback(async () => {
-    setDocsLoading(true);
-    setDocsError(null);
+  const loadLibrary = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
     try {
-      const res = await fetch("/api/documents");
-      if (!res.ok) {
-        const json = (await res.json().catch(() => ({}))) as {
+      const [docsRes, bundlesRes] = await Promise.all([
+        fetch("/api/documents"),
+        fetch("/api/bundles"),
+      ]);
+      if (!docsRes.ok) {
+        const json = (await docsRes.json().catch(() => ({}))) as {
           error?: { message?: string };
         };
-        throw new Error(json.error?.message ?? "Could not load uploaded documents.");
+        throw new Error(json.error?.message ?? "Could not load documents.");
       }
-      const data = (await res.json()) as {
+      if (!bundlesRes.ok) {
+        const json = (await bundlesRes.json().catch(() => ({}))) as {
+          error?: { message?: string };
+        };
+        throw new Error(json.error?.message ?? "Could not load saved items.");
+      }
+      const docsJson = (await docsRes.json()) as {
         documents?: UploadedDocumentSummary[];
       };
-      setUploadedDocs(data.documents ?? []);
+      const bundlesJson = (await bundlesRes.json()) as {
+        bundles?: SavedBundleItem[];
+      };
+      const nextBundles = bundlesJson.bundles ?? [];
+      setUploadedDocs(docsJson.documents ?? []);
+      setBundles(nextBundles);
+      setSelectedId((prev) =>
+        prev && nextBundles.some((b) => b.id === prev)
+          ? prev
+          : (nextBundles[0]?.id ?? null)
+      );
     } catch (err) {
-      setDocsError(
-        err instanceof Error ? err.message : "Could not load uploaded documents."
+      setErrorMsg(
+        err instanceof Error ? err.message : "Could not load your library."
       );
     } finally {
-      setDocsLoading(false);
+      setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     let active = true;
-    fetch("/api/documents")
-      .then(async (res) => {
-        if (!res.ok) {
-          const json = (await res.json().catch(() => ({}))) as {
-            error?: { message?: string };
-          };
-          throw new Error(
-            json.error?.message ?? "Could not load uploaded documents."
-          );
+    Promise.all([fetch("/api/documents"), fetch("/api/bundles")])
+      .then(async ([docsRes, bundlesRes]) => {
+        if (!docsRes.ok) {
+          throw new Error("Could not load uploaded documents.");
         }
-        return (await res.json()) as {
+        if (!bundlesRes.ok) {
+          throw new Error("Could not load saved library items.");
+        }
+        const docsJson = (await docsRes.json()) as {
           documents?: UploadedDocumentSummary[];
         };
-      })
-      .then((data) => {
-        if (active) setUploadedDocs(data.documents ?? []);
+        const bundlesJson = (await bundlesRes.json()) as {
+          bundles?: SavedBundleItem[];
+        };
+        if (!active) return;
+        const nextBundles = bundlesJson.bundles ?? [];
+        setUploadedDocs(docsJson.documents ?? []);
+        setBundles(nextBundles);
+        setSelectedId(nextBundles[0]?.id ?? null);
       })
       .catch((err: unknown) => {
         if (active) {
-          setDocsError(
-            err instanceof Error
-              ? err.message
-              : "Could not load uploaded documents."
+          setErrorMsg(
+            err instanceof Error ? err.message : "Could not load your library."
           );
         }
       })
       .finally(() => {
-        if (active) setDocsLoading(false);
+        if (active) setLoading(false);
       });
+
+    getDownloadedBundleIds()
+      .then((ids) => {
+        if (active) setDownloadedIds(ids);
+      })
+      .catch(() => {});
 
     return () => {
       active = false;
     };
   }, []);
+
+  const handleDownloadBundle = async (item: SavedBundleItem) => {
+    if (downloadingId) return;
+    setDownloadingId(item.id);
+    setDownloadError(null);
+    try {
+      await downloadAndSaveBundle(item.id);
+      setDownloadedIds((prev) => {
+        const next = new Set(prev);
+        next.add(item.id);
+        return next;
+      });
+    } catch (err) {
+      setDownloadError({
+        bundleId: item.id,
+        message:
+          err instanceof Error
+            ? err.message
+            : "Could not download all files for offline use.",
+      });
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
+  const subjectOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const d of uploadedDocs) {
+      if (d.subject?.trim()) set.add(d.subject.trim());
+    }
+    for (const b of bundles) {
+      if (b.subject?.trim()) set.add(b.subject.trim());
+    }
+    return ["All Subjects", ...Array.from(set).sort()];
+  }, [uploadedDocs, bundles]);
 
   const confirmDeleteDocument = async () => {
     if (!docToDelete) return;
@@ -160,10 +293,12 @@ export function LibraryView() {
         };
         throw new Error(json.error?.message ?? "Could not delete document.");
       }
-      setUploadedDocs((prev) => prev.filter((d) => d.id !== docToDelete.id));
+      const deletedId = docToDelete.id;
+      setUploadedDocs((prev) => prev.filter((d) => d.id !== deletedId));
+      setBundles((prev) => prev.filter((b) => b.documentId !== deletedId));
       setDocToDelete(null);
     } catch (err) {
-      setDocsError(
+      setErrorMsg(
         err instanceof Error ? err.message : "Could not delete document."
       );
       setDocToDelete(null);
@@ -172,59 +307,105 @@ export function LibraryView() {
     }
   };
 
-  const filteredDocs = uploadedDocs.filter((doc) => {
-    const q = query.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      doc.title.toLowerCase().includes(q) ||
-      doc.subject.toLowerCase().includes(q)
-    );
-  });
+  const confirmDeleteBundle = async () => {
+    if (!bundleToDelete) return;
+    setDeletingBundle(true);
+    try {
+      const res = await fetch(`/api/bundles/${bundleToDelete.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as {
+          error?: { message?: string };
+        };
+        throw new Error(json.error?.message ?? "Could not delete saved item.");
+      }
+      const deletedId = bundleToDelete.id;
+      setBundles((prev) => {
+        const next = prev.filter((b) => b.id !== deletedId);
+        if (selectedId === deletedId) {
+          setSelectedId(next[0]?.id ?? null);
+        }
+        return next;
+      });
+      setBundleToDelete(null);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Could not delete saved item."
+      );
+      setBundleToDelete(null);
+    } finally {
+      setDeletingBundle(false);
+    }
+  };
 
-  const filtered = items.filter((item) => {
-    const matchesTab = activeTab === "all" || item.category === activeTab;
+  const q = query.trim().toLowerCase();
+
+  const filteredDocs = uploadedDocs.filter((doc) => {
     const matchesSubject =
-      subject === "All Subjects" || item.subject === subject;
-    const q = query.trim().toLowerCase();
+      subject === "All Subjects" || doc.subject === subject;
     const matchesQuery =
       !q ||
-      item.title.toLowerCase().includes(q) ||
-      item.subject.toLowerCase().includes(q) ||
-      item.description.toLowerCase().includes(q);
-    return matchesTab && matchesSubject && matchesQuery;
+      doc.title.toLowerCase().includes(q) ||
+      doc.subject.toLowerCase().includes(q);
+    return matchesSubject && matchesQuery;
   });
 
+  const filteredBundles = useMemo(() => {
+    const search = query.trim().toLowerCase();
+    const matching = bundles.filter((item) => {
+      const matchesTab = activeTab === "all" || item.itemType === activeTab;
+      const matchesSubject =
+        subject === "All Subjects" || item.subject === subject;
+      const summary = getBundleSummary(item.itemType, item.content).toLowerCase();
+      const matchesQuery =
+        !search ||
+        item.title.toLowerCase().includes(search) ||
+        item.subject.toLowerCase().includes(search) ||
+        summary.includes(search);
+      return matchesTab && matchesSubject && matchesQuery;
+    });
+
+    const sorted = [...matching];
+    sorted.sort((a, b) => {
+      if (sortBy === "title") return a.title.localeCompare(b.title);
+      const tA = new Date(a.createdAt).getTime() || 0;
+      const tB = new Date(b.createdAt).getTime() || 0;
+      return sortBy === "oldest" ? tA - tB : tB - tA;
+    });
+    return sorted;
+  }, [bundles, activeTab, subject, query, sortBy]);
+
   const selected =
-    filtered.find((item) => item.id === selectedId) ??
-    items.find((item) => item.id === selectedId) ??
-    filtered[0] ??
+    filteredBundles.find((item) => item.id === selectedId) ??
+    filteredBundles[0] ??
     null;
 
-  const recentItems = filtered.filter((item) => item.recent);
-  const savedItems = filtered.filter((item) => !item.recent);
-
-  const handleDelete = (id: string) => {
-    setItems((prev) => prev.filter((item) => item.id !== id));
-  };
+  const docSavedBundleCount = docToDelete
+    ? bundles.filter((b) => b.documentId === docToDelete.id).length
+    : 0;
 
   const handleClearFilters = () => {
     setActiveTab("all");
     setQuery("");
     setSubject("All Subjects");
+    setSortBy("newest");
   };
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-      {/* Header + search/filter controls */}
+      {/* Header + search/filter/sort controls */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="font-heading text-2xl font-semibold tracking-tight text-ink">
               My Library
             </h1>
+            <Badge variant="success">Live</Badge>
           </div>
           <p className="text-sm text-ink-muted">
-            Your uploaded study documents and demo resources.
+            Your uploaded study documents and saved lessons, diagrams, concept
+            bridges, and notes.
           </p>
         </div>
 
@@ -238,9 +419,9 @@ export function LibraryView() {
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search resources..."
+              placeholder="Search library..."
               aria-label="Search library resources"
-              className="h-10 w-56 rounded-control border border-border-subtle bg-card pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
+              className="h-10 w-48 rounded-control border border-border-subtle bg-card pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
             />
           </div>
 
@@ -250,11 +431,22 @@ export function LibraryView() {
             onChange={(event) => setSubject(event.target.value)}
             className="h-10 rounded-control border border-border-subtle bg-card px-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
           >
-            {SUBJECTS.map((sub) => (
+            {subjectOptions.map((sub) => (
               <option key={sub} value={sub}>
                 {sub}
               </option>
             ))}
+          </select>
+
+          <select
+            aria-label="Sort saved items"
+            value={sortBy}
+            onChange={(event) => setSortBy(event.target.value as SortOption)}
+            className="h-10 rounded-control border border-border-subtle bg-card px-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
+          >
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="title">Title (A–Z)</option>
           </select>
 
           <div
@@ -292,15 +484,323 @@ export function LibraryView() {
         </div>
       </div>
 
-      {/* Real Uploaded Documents */}
-      <section className="flex flex-col gap-3">
+      {errorMsg && (
+        <Card className="flex flex-wrap items-center justify-between gap-3 border-error/30 bg-error-bg/40 p-4">
+          <p role="alert" className="text-xs font-medium text-error">
+            {errorMsg}
+          </p>
+          <Button
+            variant="outline"
+            onClick={() => void loadLibrary()}
+            className="h-9 px-3 text-xs"
+          >
+            Retry
+          </Button>
+        </Card>
+      )}
+
+      {/* Saved Study Bundles */}
+      <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <h2 className="font-heading text-base font-semibold text-ink">
-              My Uploaded Documents
-            </h2>
-            <Badge variant="success">Live</Badge>
+          <h2 className="font-heading text-base font-semibold text-ink">
+            Saved Items ({filteredBundles.length})
+          </h2>
+          <Link
+            href="/offline"
+            className="inline-flex h-8 items-center gap-1.5 rounded-control border border-border-subtle bg-card px-3 text-xs font-medium text-ink hover:border-border-strong hover:bg-surface-muted"
+          >
+            <WifiOff className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+            <span>Offline Space</span>
+          </Link>
+        </div>
+
+        {/* Category tabs */}
+        <div
+          role="tablist"
+          aria-label="Saved item categories"
+          className="flex flex-wrap gap-1.5 border-b border-border-subtle pb-2"
+        >
+          {TABS.map((tab) => {
+            const isSelected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => setActiveTab(tab.id)}
+                className={`rounded-control px-3.5 py-2 text-xs font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                  isSelected
+                    ? "bg-highlight text-on-highlight"
+                    : "text-ink-muted hover:bg-surface-muted hover:text-ink"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {loading ? (
+          <div className="grid gap-4 md:grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <div
+                key={i}
+                className="h-36 animate-pulse rounded-card border border-border-subtle bg-card"
+              />
+            ))}
           </div>
+        ) : filteredBundles.length === 0 ? (
+          <Card className="flex flex-col items-center gap-2.5 py-10 text-center">
+            <BookOpen className="h-6 w-6 text-ink-muted" aria-hidden="true" />
+            <p className="font-heading text-base font-semibold text-ink">
+              {bundles.length === 0
+                ? "No saved items yet"
+                : "No saved items match your filters"}
+            </p>
+            <p className="max-w-md text-xs text-ink-muted">
+              {bundles.length === 0
+                ? "Click Save to Library in Visual Studio, Diagram Explorer, Concept Bridge, or AI Tutor to keep snapshots here."
+                : "Try changing your search, subject filter, or selected tab."}
+            </p>
+            {bundles.length > 0 ? (
+              <Button variant="outline" onClick={handleClearFilters}>
+                Clear filters
+              </Button>
+            ) : (
+              <Link
+                href="/dashboard"
+                className="mt-1 inline-flex h-9 items-center rounded-control bg-primary px-4 text-xs font-medium text-white hover:bg-primary-hover"
+              >
+                Go to Dashboard
+              </Link>
+            )}
+          </Card>
+        ) : (
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
+            <div
+              className={
+                viewMode === "grid"
+                  ? "grid gap-4 md:grid-cols-2"
+                  : "flex flex-col gap-3"
+              }
+            >
+              {filteredBundles.map((item) => {
+                const Icon = CATEGORY_ICON[item.itemType];
+                const isSelected = selected?.id === item.id;
+                const summary = getBundleSummary(item.itemType, item.content);
+                return (
+                  <Card
+                    key={item.id}
+                    className={`flex flex-col gap-3 p-4 transition-colors duration-150 ${
+                      isSelected ? "border-primary" : ""
+                    }`}
+                  >
+                    {viewMode === "grid" && item.previewImageUrl && (
+                      <div className="overflow-hidden rounded-control border border-border-subtle bg-sidebar">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={item.previewImageUrl}
+                          alt={item.title}
+                          className="h-28 w-full object-cover"
+                        />
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant="primary">
+                        <Icon className="h-3 w-3" aria-hidden="true" />
+                        <span>{CATEGORY_LABEL[item.itemType]}</span>
+                      </Badge>
+                      <span className="text-[11px] text-ink-muted">
+                        {formatDate(item.createdAt)}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                      <h3 className="font-heading text-sm font-semibold text-ink">
+                        {item.title}
+                      </h3>
+                      <p className="text-[11px] text-ink-muted">{item.subject}</p>
+                      {summary && (
+                        <p className="line-clamp-2 text-xs leading-relaxed text-ink-muted">
+                          {summary}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-3">
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedId(item.id)}
+                          className="text-xs font-medium text-primary hover:text-primary-hover hover:underline cursor-pointer"
+                        >
+                          Preview
+                        </button>
+                        <Link
+                          href={item.openHref}
+                          className="text-xs font-medium text-ink-muted hover:text-ink hover:underline"
+                        >
+                          Open
+                        </Link>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={downloadingId !== null}
+                          onClick={() => void handleDownloadBundle(item)}
+                          className={`inline-flex h-7 items-center gap-1 rounded-badge border px-2 text-[11px] font-medium cursor-pointer disabled:opacity-55 ${
+                            downloadedIds.has(item.id)
+                              ? "border-success/40 bg-success-bg/60 text-success"
+                              : "border-border-subtle bg-surface text-ink hover:border-border-strong"
+                          }`}
+                        >
+                          {downloadedIds.has(item.id) ? (
+                            <>
+                              <Check className="h-3 w-3" aria-hidden="true" />
+                              <span>Downloaded</span>
+                            </>
+                          ) : downloadingId === item.id ? (
+                            <span>Downloading...</span>
+                          ) : (
+                            <>
+                              <Download className="h-3 w-3" aria-hidden="true" />
+                              <span>Download</span>
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${item.title} from library`}
+                          onClick={() => setBundleToDelete(item)}
+                          className="flex h-7 w-7 items-center justify-center rounded-badge text-ink-muted transition-colors cursor-pointer hover:bg-error-bg hover:text-error focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                    {downloadError?.bundleId === item.id && (
+                      <p role="alert" className="text-[11px] font-medium text-error">
+                        {downloadError.message}
+                      </p>
+                    )}
+                  </Card>
+                );
+              })}
+            </div>
+
+            {selected && (
+              <Card className="flex flex-col gap-4 p-5" aria-live="polite">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-primary">
+                    Saved Snapshot
+                  </span>
+                  <Badge variant="primary">
+                    {CATEGORY_LABEL[selected.itemType]}
+                  </Badge>
+                </div>
+
+                {selected.previewImageUrl && (
+                  <div className="overflow-hidden rounded-control border border-border-subtle bg-sidebar">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={selected.previewImageUrl}
+                      alt={selected.title}
+                      className="max-h-48 w-full object-contain"
+                    />
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-1">
+                  <h3 className="font-heading text-lg font-semibold text-ink">
+                    {selected.title}
+                  </h3>
+                  <p className="text-xs text-ink-muted">
+                    {selected.subject} · Saved {formatDate(selected.createdAt)}
+                  </p>
+                </div>
+
+                {getBundleSummary(selected.itemType, selected.content) && (
+                  <p className="text-xs leading-relaxed text-ink-muted">
+                    {getBundleSummary(selected.itemType, selected.content)}
+                  </p>
+                )}
+
+                {getPreviewHighlights(selected).length > 0 && (
+                  <div className="rounded-control border border-border-subtle bg-surface p-3.5">
+                    <h4 className="mb-1.5 text-xs font-semibold text-ink">
+                      Highlights
+                    </h4>
+                    <ul className="list-disc space-y-1 pl-4 text-xs text-ink-muted">
+                      {getPreviewHighlights(selected).map((point, idx) => (
+                        <li key={idx}>{point}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {selected.audioUrl && (
+                  <AudioPlayer
+                    src={selected.audioUrl}
+                    label={`${selected.title} audio`}
+                  />
+                )}
+
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href={selected.openHref}
+                      className="inline-flex h-10 flex-1 items-center justify-center rounded-control bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover"
+                    >
+                      Open Workspace
+                    </Link>
+                    <Button
+                      variant="icon"
+                      aria-label={`Remove ${selected.title} from library`}
+                      onClick={() => setBundleToDelete(selected)}
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+                  <Button
+                    variant="outline"
+                    loading={downloadingId === selected.id}
+                    disabled={downloadingId !== null}
+                    onClick={() => void handleDownloadBundle(selected)}
+                    className={`h-9 w-full text-xs ${
+                      downloadedIds.has(selected.id)
+                        ? "border-success/40 bg-success-bg/60 text-success"
+                        : ""
+                    }`}
+                  >
+                    {downloadingId !== selected.id &&
+                      (downloadedIds.has(selected.id) ? (
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                      ))}
+                    <span>
+                      {downloadedIds.has(selected.id)
+                        ? "Downloaded"
+                        : downloadingId === selected.id
+                          ? "Downloading..."
+                          : "Download for Offline"}
+                    </span>
+                  </Button>
+                </div>
+              </Card>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* Uploaded Documents */}
+      <section className="flex flex-col gap-3 border-t border-border-subtle pt-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-heading text-base font-semibold text-ink">
+            My Uploaded Documents ({filteredDocs.length})
+          </h2>
           <Link
             href="/dashboard"
             className="text-xs font-medium text-primary hover:text-primary-hover hover:underline"
@@ -309,7 +809,7 @@ export function LibraryView() {
           </Link>
         </div>
 
-        {docsLoading ? (
+        {loading ? (
           <div className="grid gap-4 md:grid-cols-3">
             {[0, 1, 2].map((i) => (
               <div
@@ -318,22 +818,13 @@ export function LibraryView() {
               />
             ))}
           </div>
-        ) : docsError ? (
-          <Card className="flex flex-wrap items-center justify-between gap-3 border-error/30 bg-error-bg/40 p-4">
-            <p className="text-xs text-error">{docsError}</p>
-            <Button
-              variant="outline"
-              onClick={() => void loadDocuments()}
-              className="h-9 px-3 text-xs"
-            >
-              Retry
-            </Button>
-          </Card>
         ) : filteredDocs.length === 0 ? (
           <Card className="flex flex-col items-center gap-2.5 py-8 text-center">
             <FileText className="h-6 w-6 text-ink-muted" aria-hidden="true" />
             <p className="text-sm font-medium text-ink">
-              No uploaded documents yet
+              {uploadedDocs.length === 0
+                ? "No uploaded documents yet"
+                : "No documents match your filters"}
             </p>
             <p className="text-xs text-ink-muted">
               Upload a PDF, JPG, or PNG on the Dashboard to inspect it in Visual
@@ -402,266 +893,52 @@ export function LibraryView() {
         )}
       </section>
 
-      {/* Demo library section */}
-      <div className="flex flex-col gap-4 border-t border-border-subtle pt-5">
-        <div className="flex items-center gap-2.5">
-          <h2 className="font-heading text-base font-semibold text-ink">
-            Sample Library
-          </h2>
-          <Badge variant="warning">Demo data</Badge>
-        </div>
+      {/* Delete Saved Bundle Confirmation Modal */}
+      <Modal
+        open={Boolean(bundleToDelete)}
+        onClose={() => setBundleToDelete(null)}
+        title="Remove saved item?"
+        description="This removes only the saved copy from your library. Your original document and files will NOT be deleted."
+        footer={
+          <>
+            <Button
+              variant="outline"
+              autoFocus
+              disabled={deletingBundle}
+              onClick={() => setBundleToDelete(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              loading={deletingBundle}
+              onClick={() => void confirmDeleteBundle()}
+              className="bg-error hover:bg-error/90"
+            >
+              Remove
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-ink-muted">
+          Remove{" "}
+          <strong className="font-semibold text-ink">
+            {bundleToDelete?.title}
+          </strong>{" "}
+          from My Library?
+        </p>
+      </Modal>
 
-        {/* Category tabs */}
-        <div
-          role="tablist"
-          aria-label="Resource categories"
-          className="flex flex-wrap gap-1.5 border-b border-border-subtle pb-2"
-        >
-          {TABS.map((tab) => {
-            const isSelected = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                onClick={() => setActiveTab(tab.id)}
-                className={`rounded-control px-3.5 py-2 text-xs font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                  isSelected
-                    ? "bg-highlight text-on-highlight"
-                    : "text-ink-muted hover:bg-surface-muted hover:text-ink"
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Split content + preview */}
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
-          <div className="flex flex-col gap-6">
-            {filtered.length === 0 ? (
-              <Card className="flex flex-col items-center gap-3 py-10 text-center">
-                <p className="font-heading text-base font-semibold text-ink">
-                  No demo resources match your filters
-                </p>
-                <div className="flex gap-2">
-                  <Button variant="outline" onClick={handleClearFilters}>
-                    Clear filters
-                  </Button>
-                  {items.length < LIBRARY_RESOURCES.length && (
-                    <Button
-                      variant="primary"
-                      onClick={() => {
-                        setItems(LIBRARY_RESOURCES);
-                        setSelectedId(LIBRARY_RESOURCES[0].id);
-                        handleClearFilters();
-                      }}
-                    >
-                      Restore demo items
-                    </Button>
-                  )}
-                </div>
-              </Card>
-            ) : (
-              <>
-                {recentItems.length > 0 && (
-                  <section className="flex flex-col gap-3">
-                    <h3 className="font-heading text-sm font-semibold text-ink">
-                      Recently Accessed
-                    </h3>
-                    <div
-                      className={
-                        viewMode === "grid"
-                          ? "grid gap-4 md:grid-cols-2"
-                          : "flex flex-col gap-3"
-                      }
-                    >
-                      {recentItems.map((item) => {
-                        const isSelected = selected?.id === item.id;
-                        return (
-                          <Card
-                            key={item.id}
-                            className={`flex flex-col gap-3 p-4 transition-colors duration-150 ${
-                              isSelected ? "border-primary" : ""
-                            }`}
-                          >
-                            {viewMode === "grid" && (
-                              <div className="flex h-24 items-center justify-center rounded-control border border-navy-border bg-sidebar px-4">
-                                <span className="rounded-badge border border-navy-border bg-navy-surface px-3 py-1.5 font-mono text-xs text-on-sidebar">
-                                  {item.previewCode ?? item.subject}
-                                </span>
-                              </div>
-                            )}
-
-                            <div className="flex items-center justify-between gap-2">
-                              <Badge variant="primary">
-                                {CATEGORY_LABEL[item.category]}
-                              </Badge>
-                              <span className="text-[11px] text-ink-muted">
-                                {item.date}
-                              </span>
-                            </div>
-
-                            <div className="flex flex-col gap-0.5">
-                              <h4 className="font-heading text-sm font-semibold text-ink">
-                                {item.title}
-                              </h4>
-                              <p className="text-xs text-ink-muted">
-                                {item.subject}
-                              </p>
-                            </div>
-
-                            <div className="mt-auto flex items-center justify-between border-t border-border-subtle pt-3">
-                              <button
-                                type="button"
-                                onClick={() => setSelectedId(item.id)}
-                                className="text-xs font-medium text-primary hover:text-primary-hover hover:underline cursor-pointer"
-                              >
-                                Preview
-                              </button>
-                              <Link
-                                href={item.href}
-                                className="text-xs font-medium text-ink-muted hover:text-ink hover:underline"
-                              >
-                                {item.openLabel}
-                              </Link>
-                            </div>
-                          </Card>
-                        );
-                      })}
-                    </div>
-                  </section>
-                )}
-
-                {savedItems.length > 0 && (
-                  <section className="flex flex-col gap-3">
-                    <h3 className="font-heading text-sm font-semibold text-ink">
-                      Saved Resources
-                    </h3>
-                    <div
-                      className={
-                        viewMode === "grid"
-                          ? "grid gap-4 md:grid-cols-3"
-                          : "flex flex-col gap-3"
-                      }
-                    >
-                      {savedItems.map((item) => {
-                        const Icon = CATEGORY_ICON[item.category];
-                        const isSelected = selected?.id === item.id;
-                        return (
-                          <Card
-                            key={item.id}
-                            className={`flex flex-col gap-3 p-4 transition-colors duration-150 ${
-                              isSelected ? "border-primary" : ""
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <Badge variant="primary">
-                                {CATEGORY_LABEL[item.category]}
-                              </Badge>
-                              <Icon
-                                className="h-4 w-4 text-ink-muted"
-                                aria-hidden="true"
-                              />
-                            </div>
-
-                            <div className="flex flex-col gap-1">
-                              <h4 className="font-heading text-sm font-semibold text-ink">
-                                {item.title}
-                              </h4>
-                              <p className="text-[11px] text-ink-muted">
-                                {item.subject} · {item.date}
-                              </p>
-                            </div>
-
-                            <div className="mt-auto flex items-center justify-between border-t border-border-subtle pt-3">
-                              <button
-                                type="button"
-                                onClick={() => setSelectedId(item.id)}
-                                className="text-xs font-medium text-primary hover:text-primary-hover hover:underline cursor-pointer"
-                              >
-                                Preview
-                              </button>
-                              <Link
-                                href={item.href}
-                                className="text-xs font-medium text-ink-muted hover:text-ink hover:underline"
-                              >
-                                {item.openLabel}
-                              </Link>
-                            </div>
-                          </Card>
-                        );
-                      })}
-                    </div>
-                  </section>
-                )}
-              </>
-            )}
-          </div>
-
-          {selected && (
-            <Card className="flex flex-col gap-4 p-5" aria-live="polite">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-primary">
-                  Resource Preview
-                </span>
-                <Badge variant="primary">
-                  {CATEGORY_LABEL[selected.category]}
-                </Badge>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <h3 className="font-heading text-lg font-semibold text-ink">
-                  {selected.title}
-                </h3>
-                <p className="text-xs text-ink-muted">
-                  {selected.subject} · Saved {selected.date}
-                </p>
-              </div>
-
-              <p className="text-xs leading-relaxed text-ink-muted">
-                {selected.description}
-              </p>
-
-              <div className="rounded-control border border-border-subtle bg-surface p-3.5">
-                <h4 className="mb-1.5 text-xs font-semibold text-ink">
-                  Key Takeaways Saved
-                </h4>
-                <ul className="list-disc space-y-1 pl-4 text-xs text-ink-muted">
-                  {selected.takeaways.map((point) => (
-                    <li key={point}>{point}</li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <Link
-                  href={selected.href}
-                  className="inline-flex h-10 flex-1 items-center justify-center rounded-control bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover"
-                >
-                  Open Full Workspace
-                </Link>
-                <Button
-                  variant="icon"
-                  aria-label={`Remove ${selected.title} from demo library`}
-                  onClick={() => handleDelete(selected.id)}
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                </Button>
-              </div>
-            </Card>
-          )}
-        </div>
-      </div>
-
-      {/* Delete Confirmation Modal */}
+      {/* Delete Document Confirmation Modal */}
       <Modal
         open={Boolean(docToDelete)}
         onClose={() => setDocToDelete(null)}
         title="Delete document?"
-        description="This permanently deletes the uploaded file and all extracted pages."
+        description={
+          docSavedBundleCount > 0
+            ? `This permanently deletes the uploaded file, extracted pages, and ${docSavedBundleCount} saved library ${docSavedBundleCount === 1 ? "item" : "items"} linked to this document.`
+            : "This permanently deletes the uploaded file, all extracted pages, and any saved library items linked to this document."
+        }
         footer={
           <>
             <Button
@@ -688,7 +965,7 @@ export function LibraryView() {
           <strong className="font-semibold text-ink">
             {docToDelete?.title}
           </strong>{" "}
-          from your library?
+          permanently?
         </p>
       </Modal>
     </div>

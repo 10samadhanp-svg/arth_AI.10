@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
+  ClipboardCheck,
   FileText,
   Loader2,
   Mic,
@@ -15,6 +17,9 @@ import {
   Volume2,
 } from "lucide-react";
 import { Badge, Button, Card, Select } from "@/components/ui";
+import { AudioPlayer } from "@/components/learning/audio-player";
+import { SaveBundleButton } from "@/components/learning/save-bundle-button";
+import { QuizLanguageModal } from "@/components/features/quiz/quiz-language-modal";
 import {
   MAX_RECORDING_SECONDS,
   convertAudioBlobToWav,
@@ -115,6 +120,9 @@ export interface TutorViewProps {
   initialDocumentId?: string;
   initialTopic?: string;
   initialMode?: TutorMode;
+  initialLanguage?: SupportedLanguage;
+  initialQuizId?: string;
+  initialWeakTopics?: string[];
 }
 
 const MODE_LABELS: Record<TutorMode, string> = {
@@ -139,17 +147,31 @@ export function TutorView({
   initialDocumentId = "",
   initialTopic = "",
   initialMode = "ask",
+  initialLanguage,
+  initialQuizId = "",
+  initialWeakTopics = [],
 }: TutorViewProps) {
+  const router = useRouter();
   const [docs, setDocs] = useState<DocumentOption[]>([]);
   const [docsLoaded, setDocsLoaded] = useState(false);
   const [documentId, setDocumentId] = useState(initialDocumentId);
   const [topic, setTopic] = useState(initialTopic);
-  const [language, setLanguage] = useState<SupportedLanguage>("en");
+  const [language, setLanguage] = useState<SupportedLanguage>(
+    initialLanguage ?? "en"
+  );
   const [mode, setMode] = useState<TutorMode>(initialMode);
+  const [quizId] = useState<string>(initialQuizId);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [turns, setTurns] = useState<TutorTurn[]>([]);
-  const [composer, setComposer] = useState("");
+  const [composer, setComposer] = useState(
+    initialQuizId && initialWeakTopics.length > 0
+      ? `Explain my weak quiz topics simply: ${initialWeakTopics.join(", ")}`
+      : ""
+  );
   const [sending, setSending] = useState(false);
+  const [generatingQuiz, setGeneratingQuiz] = useState(false);
+  const [quizModalOpen, setQuizModalOpen] = useState(false);
+  const [quizLanguage, setQuizLanguage] = useState<SupportedLanguage>("en");
   const [recording, setRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [transcribing, setTranscribing] = useState(false);
@@ -367,7 +389,7 @@ export function TutorView({
       }
 
       setAudioUrls((prev) => ({ ...prev, [turn.id]: json.audioUrl! }));
-      await playUrl(json.audioUrl);
+      setAnnouncement("Audio ready. Playing tutor answer.");
     } catch {
       speakWithBrowserFallback(turn, "Network error while generating AI audio.");
     } finally {
@@ -568,6 +590,7 @@ export function TutorView({
         body: JSON.stringify({
           conversationId,
           documentId,
+          quizId: quizId || null,
           topic: topic.trim() || null,
           message: trimmed,
           language,
@@ -639,6 +662,58 @@ export function TutorView({
     void askTutor(composer);
   };
 
+  const openQuizModal = () => {
+    if (!documentId) {
+      setErrorMsg("Please select an uploaded document first.");
+      return;
+    }
+    setQuizLanguage(language);
+    setQuizModalOpen(true);
+  };
+
+  const handleTakeQuiz = async (chosenLanguage: SupportedLanguage) => {
+    if (!documentId) {
+      setErrorMsg("Please select an uploaded document first.");
+      return;
+    }
+    setGeneratingQuiz(true);
+    setErrorMsg(null);
+    setAnnouncement("Generating a 5-question quiz from your document...");
+
+    try {
+      const res = await fetch("/api/quiz/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          documentId,
+          topic: topic.trim() || selectedDoc?.title || "Key concepts",
+          language: chosenLanguage,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        quizId?: string;
+        error?: { message?: string };
+      };
+      if (!res.ok || !json.quizId) {
+        const msg =
+          json.error?.message ?? "Could not generate a quiz. Please try again.";
+        setErrorMsg(msg);
+        setAnnouncement(`Error: ${msg}`);
+        setQuizModalOpen(false);
+        return;
+      }
+      setQuizModalOpen(false);
+      router.push(`/quiz/${json.quizId}`);
+    } catch {
+      const msg = "Network error while generating your quiz. Please try again.";
+      setErrorMsg(msg);
+      setAnnouncement(`Error: ${msg}`);
+      setQuizModalOpen(false);
+    } finally {
+      setGeneratingQuiz(false);
+    }
+  };
+
   const selectedDoc = docs.find((d) => d.id === documentId);
   const langMeta = LANGUAGE_LABELS[language];
 
@@ -650,6 +725,16 @@ export function TutorView({
       </div>
 
       {/* Header card */}
+      <QuizLanguageModal
+        open={quizModalOpen}
+        onClose={() => {
+          if (!generatingQuiz) setQuizModalOpen(false);
+        }}
+        language={quizLanguage}
+        onLanguageChange={setQuizLanguage}
+        onConfirm={() => void handleTakeQuiz(quizLanguage)}
+        loading={generatingQuiz}
+      />
       <Card className="flex flex-col gap-4 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex flex-col gap-1">
@@ -667,14 +752,28 @@ export function TutorView({
             </p>
           </div>
 
-          <Button
-            variant="primary"
-            className="h-10 px-4"
-            onClick={handleNewConversation}
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>New Conversation</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              loading={generatingQuiz}
+              disabled={!documentId}
+              className="h-10 px-4"
+              onClick={openQuizModal}
+            >
+              {!generatingQuiz && (
+                <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>{generatingQuiz ? "Creating quiz..." : "Take a quiz"}</span>
+            </Button>
+            <Button
+              variant="primary"
+              className="h-10 px-4"
+              onClick={handleNewConversation}
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>New Conversation</span>
+            </Button>
+          </div>
         </div>
 
         <div className="grid gap-3 md:grid-cols-2">
@@ -749,6 +848,38 @@ export function TutorView({
         </Card>
       ) : (
         <>
+          {/* Quiz weak-topics banner when launched from /quiz/[quizId] */}
+          {quizId && initialWeakTopics.length > 0 && turns.length === 0 && (
+            <Card className="flex flex-wrap items-center justify-between gap-3 border-warning/30 bg-warning-bg/50 p-4">
+              <div className="flex flex-col gap-1.5">
+                <p className="font-heading text-sm font-semibold text-ink">
+                  Topics to revise from your quiz
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {initialWeakTopics.map((c) => (
+                    <Badge key={c} variant="warning">
+                      {c}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+              <Button
+                variant="primary"
+                loading={sending}
+                disabled={!documentId}
+                className="h-10 px-4 text-xs"
+                onClick={() =>
+                  void askTutor(
+                    `Explain my weak quiz topics simply: ${initialWeakTopics.join(", ")}`,
+                    "simpler"
+                  )
+                }
+              >
+                Explain my weak topics
+              </Button>
+            </Card>
+          )}
+
           {/* Conversation turns */}
           {turns.length === 0 && (
             <Card className="flex flex-col gap-2 p-6">
@@ -797,28 +928,38 @@ export function TutorView({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <Button
-                      variant="icon"
-                      disabled={audioLoadingId !== null && audioLoadingId !== turn.id}
-                      aria-label={
-                        audioLoadingId === turn.id
-                          ? "Loading audio"
-                          : audioPlayingId === turn.id
-                            ? "Pause answer audio"
-                            : "Listen to tutor answer"
-                      }
-                      aria-pressed={audioPlayingId === turn.id}
-                      onClick={() => void handleToggleAudio(turn)}
-                      className="h-9 w-9"
-                    >
-                      {audioLoadingId === turn.id ? (
-                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      ) : audioPlayingId === turn.id ? (
-                        <Pause className="h-4 w-4" aria-hidden="true" />
-                      ) : (
-                        <Volume2 className="h-4 w-4" aria-hidden="true" />
-                      )}
-                    </Button>
+                    {!audioUrls[turn.id] && (
+                      <Button
+                        variant="icon"
+                        disabled={audioLoadingId !== null}
+                        aria-label={
+                          audioLoadingId === turn.id
+                            ? "Loading audio"
+                            : audioPlayingId === turn.id
+                              ? "Pause answer audio"
+                              : "Listen to tutor answer"
+                        }
+                        aria-pressed={audioPlayingId === turn.id}
+                        onClick={() => void handleToggleAudio(turn)}
+                        className="h-9 w-9"
+                      >
+                        {audioLoadingId === turn.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        ) : audioPlayingId === turn.id ? (
+                          <Pause className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <Volume2 className="h-4 w-4" aria-hidden="true" />
+                        )}
+                      </Button>
+                    )}
+                    <SaveBundleButton
+                      itemType="note"
+                      sourceId={turn.messageId}
+                      title={turn.question.slice(0, 80)}
+                      disabled={!turn.messageId}
+                      label="Save note"
+                      className="h-9 px-3"
+                    />
                     <Button
                       variant="outline"
                       disabled={sending}
@@ -829,6 +970,15 @@ export function TutorView({
                     </Button>
                   </div>
                 </div>
+
+                {audioUrls[turn.id] && (
+                  <AudioPlayer
+                    src={audioUrls[turn.id]}
+                    label="Tutor answer audio"
+                    autoPlay
+                    onError={(msg) => setErrorMsg(msg)}
+                  />
+                )}
 
                 {/* Part 1: From document (or honest notice if missing) */}
                 {turn.foundInDocument && turn.answer.fromDocument ? (

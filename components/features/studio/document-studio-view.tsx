@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   MessageSquare,
   Network,
   RotateCcw,
@@ -26,6 +27,9 @@ import {
   type ProcessProgress,
 } from "@/lib/documents/process-client";
 import type { AllowedFileType } from "@/lib/documents/file-signature";
+import type { SupportedLanguage } from "@/lib/ai/schemas";
+import { QuizLanguageModal } from "@/components/features/quiz/quiz-language-modal";
+import { SaveBundleButton } from "@/components/learning/save-bundle-button";
 
 interface DocumentPageItem {
   pageNumber: number;
@@ -65,6 +69,44 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [analyzingDiagram, setAnalyzingDiagram] = useState(false);
+  const [generatingQuiz, setGeneratingQuiz] = useState(false);
+  const [quizModalOpen, setQuizModalOpen] = useState(false);
+  const [quizLanguage, setQuizLanguage] = useState<SupportedLanguage>("en");
+
+  const handleTakeQuiz = async (chosenLanguage: SupportedLanguage) => {
+    if (!doc || generatingQuiz) return;
+    setGeneratingQuiz(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/quiz/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          documentId: doc.id,
+          topic: doc.title,
+          language: chosenLanguage,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        quizId?: string;
+        error?: { message?: string };
+      };
+      if (!res.ok || !json.quizId) {
+        setError(
+          json.error?.message ?? "Could not generate a quiz. Please try again."
+        );
+        setQuizModalOpen(false);
+        return;
+      }
+      setQuizModalOpen(false);
+      router.push(`/quiz/${json.quizId}`);
+    } catch {
+      setError("Network error while generating your quiz. Please try again.");
+      setQuizModalOpen(false);
+    } finally {
+      setGeneratingQuiz(false);
+    }
+  };
 
   const loadDocument = useCallback(async () => {
     setLoading(true);
@@ -293,6 +335,12 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <SaveBundleButton
+              itemType="lesson"
+              sourceId={doc.id}
+              title={doc.title}
+              label="Save to Library"
+            />
             <Link
               href={`/tutor?documentId=${encodeURIComponent(doc.id)}&topic=${encodeURIComponent(doc.title)}`}
               className="inline-flex h-10 items-center gap-1.5 rounded-control border border-border-subtle bg-card px-3.5 text-xs font-medium text-ink hover:border-border-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -300,6 +348,19 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
               <MessageSquare className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
               <span>Ask AI</span>
             </Link>
+            {totalPages > 0 && (
+              <Button
+                variant="outline"
+                loading={generatingQuiz}
+                onClick={() => setQuizModalOpen(true)}
+                className="h-10 px-3.5 text-xs"
+              >
+                {!generatingQuiz && (
+                  <ClipboardCheck className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+                )}
+                <span>{generatingQuiz ? "Creating quiz..." : "Take a quiz"}</span>
+              </Button>
+            )}
             {doc.originalFileUrl && (
               <Button
                 variant="outline"
@@ -486,6 +547,16 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
         </Card>
       )}
 
+      <QuizLanguageModal
+        open={quizModalOpen}
+        onClose={() => {
+          if (!generatingQuiz) setQuizModalOpen(false);
+        }}
+        language={quizLanguage}
+        onLanguageChange={setQuizLanguage}
+        onConfirm={() => void handleTakeQuiz(quizLanguage)}
+        loading={generatingQuiz}
+      />
       <Modal
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}

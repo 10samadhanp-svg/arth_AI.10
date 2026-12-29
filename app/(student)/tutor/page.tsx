@@ -1,6 +1,17 @@
 import { Suspense } from "react";
+import { z } from "zod";
 import { TutorView } from "@/components/features/tutor/tutor-view";
-import { TUTOR_MODES, type TutorMode } from "@/lib/ai/schemas";
+import { getLatestWrongAnswers } from "@/lib/ai/quiz";
+import {
+  SUPPORTED_LANGUAGES,
+  TUTOR_MODES,
+  type SupportedLanguage,
+  type TutorMode,
+} from "@/lib/ai/schemas";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+
+const uuidSchema = z.string().uuid();
 
 async function TutorLoader({
   searchParams,
@@ -9,6 +20,7 @@ async function TutorLoader({
     documentId?: string;
     topic?: string;
     mode?: string;
+    quizId?: string;
   }>;
 }) {
   const params = await searchParams;
@@ -17,11 +29,54 @@ async function TutorLoader({
     ? (rawMode as TutorMode)
     : "ask";
 
+  let initialDocumentId = params.documentId ?? "";
+  let initialTopic = params.topic ?? "";
+  let initialLanguage: SupportedLanguage | undefined;
+  let initialQuizId = "";
+  let initialWeakTopics: string[] = [];
+
+  if (params.quizId && uuidSchema.safeParse(params.quizId).success) {
+    const supabase = await createClient();
+    const userRes = supabase ? await supabase.auth.getUser() : null;
+    const user = userRes?.data?.user;
+
+    if (user) {
+      const admin = createAdminClient();
+      const { data: quiz } = await admin
+        .from("quizzes")
+        .select("id, document_id, topic, language, results")
+        .eq("id", params.quizId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (quiz) {
+        initialQuizId = quiz.id as string;
+        initialDocumentId = (quiz.document_id as string) || initialDocumentId;
+        if (SUPPORTED_LANGUAGES.includes(quiz.language as SupportedLanguage)) {
+          initialLanguage = quiz.language as SupportedLanguage;
+        }
+        const wrong = getLatestWrongAnswers(quiz.results);
+        initialWeakTopics = Array.from(
+          new Set(wrong.map((w) => w.concept).filter(Boolean))
+        );
+        if (!initialTopic) {
+          initialTopic =
+            initialWeakTopics.length > 0
+              ? initialWeakTopics.join(", ").slice(0, 160)
+              : (quiz.topic as string) || "";
+        }
+      }
+    }
+  }
+
   return (
     <TutorView
-      initialDocumentId={params.documentId ?? ""}
-      initialTopic={params.topic ?? ""}
+      initialDocumentId={initialDocumentId}
+      initialTopic={initialTopic}
       initialMode={initialMode}
+      initialLanguage={initialLanguage}
+      initialQuizId={initialQuizId}
+      initialWeakTopics={initialWeakTopics}
     />
   );
 }
@@ -33,6 +88,7 @@ export default function TutorPage({
     documentId?: string;
     topic?: string;
     mode?: string;
+    quizId?: string;
   }>;
 }) {
   return (

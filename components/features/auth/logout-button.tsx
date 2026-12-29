@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { clearAllOfflineData } from "@/lib/offline/store";
 
 export interface LogoutButtonProps {
   onBeforeSignOut?: () => void;
@@ -16,6 +17,7 @@ export function LogoutButton({ onBeforeSignOut }: LogoutButtonProps) {
   const handleSignOut = async () => {
     setSigningOut(true);
     try {
+      await clearAllOfflineData();
       const supabase = createClient();
       await supabase.auth.signOut();
     } catch {

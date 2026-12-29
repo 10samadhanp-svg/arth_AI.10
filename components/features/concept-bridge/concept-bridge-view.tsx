@@ -2,8 +2,10 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { AlertCircle, MessageSquare, Sparkles } from "lucide-react";
+import { AlertCircle, MessageSquare, Sparkles, Volume2 } from "lucide-react";
 import { Badge, Button, Card, Select, TextField } from "@/components/ui";
+import { AudioPlayer } from "@/components/learning/audio-player";
+import { SaveBundleButton } from "@/components/learning/save-bundle-button";
 import { CONCEPT_BRIDGE_ITEMS } from "@/lib/demo-data";
 import {
   LANGUAGE_LABELS,
@@ -23,6 +25,7 @@ interface TermItem {
 }
 
 interface ExplanationViewData {
+  explanationId: string | null;
   concept: string;
   language: SupportedLanguage;
   original: string | null;
@@ -57,6 +60,7 @@ function getTermPositions(count: number): Array<{ x: number; y: number }> {
 }
 
 const INITIAL_DEMO: ExplanationViewData = {
+  explanationId: null,
   concept: CONCEPT_BRIDGE_ITEMS[0].concept,
   language: "mr",
   original: CONCEPT_BRIDGE_ITEMS[0].original,
@@ -81,6 +85,9 @@ export function ConceptBridgeView() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string>("");
+  const [audioLoading, setAudioLoading] = useState(false);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [audioError, setAudioError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -134,6 +141,7 @@ export function ConceptBridgeView() {
 
       const json = (await res.json().catch(() => ({}))) as {
         error?: { code?: string; message?: string };
+        explanationId?: string | null;
         language?: SupportedLanguage;
         original?: string | null;
         simpleEnglish?: string;
@@ -155,7 +163,11 @@ export function ConceptBridgeView() {
       }
 
       const resolvedLang = json.language ?? targetLanguage;
+      setAudioUrl(null);
+      setAudioError(null);
       setActive({
+        explanationId:
+          typeof json.explanationId === "string" ? json.explanationId : null,
         concept: trimmed,
         language: resolvedLang,
         original: json.original ?? null,
@@ -180,6 +192,46 @@ export function ConceptBridgeView() {
       setStatusMessage(`Error: ${msg}`);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleListenLocalized = async () => {
+    if (audioLoading || !active.explanationId) return;
+    setAudioLoading(true);
+    setAudioError(null);
+    setStatusMessage(`Generating ${langMeta.name} audio...`);
+
+    try {
+      const res = await fetch("/api/audio/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          explanationId: active.explanationId,
+          part: "localized",
+        }),
+      });
+
+      const json = (await res.json().catch(() => ({}))) as {
+        audioUrl?: string;
+        error?: { message?: string };
+      };
+
+      if (!res.ok || !json.audioUrl) {
+        const msg =
+          json.error?.message ?? "Could not generate audio right now. Please try again.";
+        setAudioError(msg);
+        setStatusMessage(`Audio error: ${msg}`);
+        return;
+      }
+
+      setAudioUrl(json.audioUrl);
+      setStatusMessage(`${langMeta.name} audio ready.`);
+    } catch {
+      const msg = "Network error while generating audio. Please try again.";
+      setAudioError(msg);
+      setStatusMessage(`Audio error: ${msg}`);
+    } finally {
+      setAudioLoading(false);
     }
   };
 
@@ -235,13 +287,23 @@ export function ConceptBridgeView() {
             </p>
           </div>
 
-          <Link
-            href="/tutor"
-            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-control border border-border-subtle bg-card px-3.5 text-sm font-medium text-ink transition-colors duration-150 hover:border-border-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            <MessageSquare className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-            <span>Ask AI</span>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <SaveBundleButton
+              itemType="concept"
+              sourceId={active.explanationId}
+              title={active.concept}
+              disabled={active.isDemo || !active.explanationId}
+              label="Save"
+              className="h-10"
+            />
+            <Link
+              href="/tutor"
+              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-control border border-border-subtle bg-card px-3.5 text-sm font-medium text-ink transition-colors duration-150 hover:border-border-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <MessageSquare className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+              <span>Ask AI</span>
+            </Link>
+          </div>
         </div>
 
         <form
@@ -502,16 +564,52 @@ export function ConceptBridgeView() {
             </p>
           </div>
 
-          <div className="rounded-control border border-primary/40 bg-highlight/60 p-3.5">
-            <div className="mb-1 flex items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold text-ink">
-                {langMeta.name}
-              </h3>
-              {langMeta.beta && <Badge variant="warning">Beta</Badge>}
+          <div className="flex flex-col gap-2.5 rounded-control border border-primary/40 bg-highlight/60 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <h3 className="text-xs font-semibold text-ink">
+                  {langMeta.name}
+                </h3>
+                {langMeta.beta && <Badge variant="warning">Beta</Badge>}
+              </div>
+              <Button
+                variant="outline"
+                loading={audioLoading}
+                disabled={audioLoading || active.isDemo || !active.explanationId}
+                onClick={() => void handleListenLocalized()}
+                className="h-8 px-2.5 text-xs"
+              >
+                {!audioLoading && (
+                  <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{audioLoading ? "Generating..." : "Listen"}</span>
+              </Button>
             </div>
             <p className="text-xs leading-relaxed text-ink">
               {active.localized}
             </p>
+            {(active.isDemo || !active.explanationId) && (
+              <p className="text-[11px] text-ink-muted">
+                Click Explain Concept first to generate audio for this explanation.
+              </p>
+            )}
+            {audioError && (
+              <p
+                role="alert"
+                className="flex items-start gap-1.5 text-[11px] font-medium text-error"
+              >
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{audioError}</span>
+              </p>
+            )}
+            {audioUrl && (
+              <AudioPlayer
+                src={audioUrl}
+                label={`${langMeta.name} explanation audio`}
+                autoPlay
+                onError={(msg) => setAudioError(msg)}
+              />
+            )}
           </div>
 
           <div className="rounded-control border border-border-subtle bg-surface p-3.5">

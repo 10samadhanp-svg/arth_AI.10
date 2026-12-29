@@ -7,8 +7,13 @@ import {
   generateTutorAnswer,
   type TutorHistoryEntry,
 } from "@/lib/ai/gemini";
+import {
+  getLatestWrongAnswers,
+  type QuizWrongAnswerRecord,
+} from "@/lib/ai/quiz";
 import { retrieveDocumentContext } from "@/lib/ai/retrieval";
 import { tutorChatRequestSchema } from "@/lib/ai/schemas";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 function stripPageTags(text: string): string {
   return text.replace(/\[\s*Page\s+\d+(?:\s*,\s*\d+)*\s*\]/gi, "").replace(/\s{2,}/g, " ").trim();
@@ -86,6 +91,27 @@ export async function POST(request: Request) {
       throw new ApiError("NOT_FOUND", "Document not found.", false);
     }
 
+    // Load wrong quiz answers directly from the owned quiz on the server (never trust the browser)
+    let weakAnswers: QuizWrongAnswerRecord[] = [];
+    if (body.quizId) {
+      const admin = createAdminClient();
+      const { data: quiz, error: quizErr } = await admin
+        .from("quizzes")
+        .select("id, document_id, results")
+        .eq("id", body.quizId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (quizErr) {
+        console.error("Failed to load quiz for tutor review:", quizErr);
+        throw new ApiError("SERVER", "Could not load quiz review.", true);
+      }
+      if (!quiz) {
+        throw new ApiError("NOT_FOUND", "Quiz not found.", false);
+      }
+      weakAnswers = getLatestWrongAnswers(quiz.results);
+    }
+
     // Load or create conversation
     let conversationId = body.conversationId ?? null;
     let history: TutorHistoryEntry[] = [];
@@ -159,7 +185,14 @@ export async function POST(request: Request) {
       text: (p.text as string) ?? "",
     }));
     const validPageNumbers = new Set(pages.map((p) => p.pageNumber));
-    const recentTerms = history.map((h) => h.text).join(" ").slice(-400);
+    const weakTerms = weakAnswers.map((w) => w.concept).join(" ");
+    const recentTerms = [
+      history.map((h) => h.text).join(" "),
+      weakTerms,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .slice(-400);
 
     const retrieved = retrieveDocumentContext({
       pages,
@@ -204,6 +237,7 @@ export async function POST(request: Request) {
       contextText: retrieved.contextText,
       diagramJson,
       history,
+      weakAnswers,
     });
 
     if (!aiResult.ok) {
