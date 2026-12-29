@@ -102,3 +102,21 @@ Order requested: `11, 19, 16, 17, 18, 12, 20, 14, 15`
 **Untested:**
 - Live IST midnight rollover in a real browser session.
 - Live Gemini output quality for `POST /api/tracker/revise`.
+
+---
+
+## Stage 18: Tutor as study coach
+
+**Status:** DONE — committed on `autopilot` (`coach.test.mjs`, `lint`, `tsc --noEmit`, `build` passed)
+**Built:**
+- `lib/learning/coach.ts` — fixed allow-list of 5 actions (`open_diagram`, `concept_bridge`, `quiz`, `audio`, `revise`). Only suggests actions backed by owned, available records (never suggests `open_diagram` without an owned `diagramId`).
+- `tests/coach.test.mjs` — unit tests for priority order, allow-list, and unavailable-action guards.
+- `app/api/tutor/chat/route.ts` — computes at most one `suggestedAction` from the student's owned diagrams and quiz history.
+- `components/features/tutor/tutor-view.tsx` — renders the optional click-only **Suggested next step** button below tutor answers (never auto-executes).
+- No database migration required.
+
+**Manual tests required:**
+- Ask the Tutor a question when you have a weak/due topic or saved diagram, confirm one matching button appears, and confirm clicking it opens the right view/modal.
+
+**Untested:**
+- Live end-to-end coach button suggestions with real Supabase quiz + diagram records.

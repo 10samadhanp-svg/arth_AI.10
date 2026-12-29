@@ -62,6 +62,11 @@ interface TutorTurn {
   };
   pageRefs: number[];
   foundInDocument: boolean;
+  suggestedAction?: {
+    kind: "open_diagram" | "concept_bridge" | "quiz" | "audio" | "revise";
+    label: string;
+    href?: string;
+  } | null;
 }
 
 function AnswerPartBlock({
@@ -678,6 +683,7 @@ export function TutorView({
         answer?: TutorTurn["answer"];
         pageRefs?: number[];
         foundInDocument?: boolean;
+        suggestedAction?: TutorTurn["suggestedAction"];
       };
 
       if (!res.ok || !json.answer) {
@@ -701,6 +707,7 @@ export function TutorView({
         answer: json.answer,
         pageRefs: Array.isArray(json.pageRefs) ? json.pageRefs : [],
         foundInDocument: Boolean(json.foundInDocument),
+        suggestedAction: json.suggestedAction ?? null,
       };
 
       setTurns((prev) => [...prev, newTurn]);
@@ -1127,6 +1134,38 @@ export function TutorView({
                     <p className="text-sm text-ink">
                       {turn.answer.practiceQuestion}
                     </p>
+                  </div>
+                )}
+
+                {turn.suggestedAction && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-primary/25 bg-highlight/40 px-4 py-2.5">
+                    <span className="text-xs font-medium text-on-highlight">
+                      Suggested next step (click to open):
+                    </span>
+                    {turn.suggestedAction.kind === "quiz" ? (
+                      <Button
+                        variant="primary"
+                        onClick={openQuizModal}
+                        className="h-8 px-3 text-xs"
+                      >
+                        {turn.suggestedAction.label}
+                      </Button>
+                    ) : turn.suggestedAction.kind === "audio" ? (
+                      <Button
+                        variant="primary"
+                        onClick={() => void handleToggleAudio(turn)}
+                        className="h-8 px-3 text-xs"
+                      >
+                        {turn.suggestedAction.label}
+                      </Button>
+                    ) : turn.suggestedAction.href ? (
+                      <Link
+                        href={turn.suggestedAction.href}
+                        className="inline-flex h-8 items-center rounded-control bg-primary px-3 text-xs font-medium text-white hover:bg-primary-hover"
+                      >
+                        {turn.suggestedAction.label}
+                      </Link>
+                    ) : null}
                   </div>
                 )}
               </Card>

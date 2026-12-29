@@ -14,6 +14,8 @@ import {
 import { retrieveDocumentContext } from "@/lib/ai/retrieval";
 import { tutorChatRequestSchema } from "@/lib/ai/schemas";
 import { redactPii } from "@/lib/doubts/privacy";
+import { pickNextCoachAction } from "@/lib/learning/coach";
+import { summarizeTopicStatuses, type TopicAttemptSnapshot } from "@/lib/learning/topics";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 function stripPageTags(text: string): string {
@@ -205,6 +207,7 @@ export async function POST(request: Request) {
     // Include saved diagram analysis when diagramId is passed (server verifies ownership)
     // OR fall back to latest diagram for the document in diagram mode.
     let diagramJson: string | null = null;
+    let ownedDiagramId: string | null = null;
     if (body.diagramId) {
       const { data: diagramRow, error: diagErr } = await supabase
         .from("diagrams")
@@ -220,6 +223,7 @@ export async function POST(request: Request) {
       if (!diagramRow) {
         throw new ApiError("NOT_FOUND", "Diagram not found.", false);
       }
+      ownedDiagramId = diagramRow.id as string;
 
       const rawAnalysis = diagramRow.analysis as {
         description?: string;
@@ -389,6 +393,79 @@ export async function POST(request: Request) {
       console.warn("Could not save opted-in doubt:", doubtErr);
     }
 
+    // Study coach: pick at most ONE verified next action (never auto-executed).
+    let suggestedAction = null;
+    try {
+      if (!ownedDiagramId) {
+        const { data: docDiagram } = await supabase
+          .from("diagrams")
+          .select("id")
+          .eq("document_id", body.documentId)
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (docDiagram?.id) {
+          ownedDiagramId = docDiagram.id as string;
+        }
+      }
+
+      const { data: quizRows } = await supabase
+        .from("quizzes")
+        .select("topic, questions, results, created_at")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(20);
+
+      const snapshots: TopicAttemptSnapshot[] = [];
+      for (const row of quizRows ?? []) {
+        const t = ((row.topic as string | null) ?? "General").trim();
+        const total = Array.isArray(row.questions) ? row.questions.length : 5;
+        const results = Array.isArray(row.results) ? row.results : [];
+        for (const entry of results) {
+          const e = entry as {
+            time?: unknown;
+            score?: unknown;
+            total?: unknown;
+            wrong?: Array<{ concept?: unknown }>;
+          };
+          snapshots.push({
+            topic: t,
+            timeIso:
+              typeof e.time === "string"
+                ? e.time
+                : ((row.created_at as string) ?? new Date().toISOString()),
+            score: typeof e.score === "number" ? e.score : 0,
+            total: typeof e.total === "number" && e.total > 0 ? e.total : total,
+            wrongConcepts: Array.isArray(e.wrong)
+              ? e.wrong
+                  .map((w) => (typeof w?.concept === "string" ? w.concept : ""))
+                  .filter(Boolean)
+              : [],
+          });
+        }
+      }
+      const statuses = summarizeTopicStatuses(snapshots);
+      const weakTopics = statuses
+        .filter((s) => s.status === "weak")
+        .map((s) => s.topic);
+      const dueRevisions = statuses
+        .filter((s) => s.revisionDue)
+        .map((s) => s.topic);
+
+      suggestedAction = pickNextCoachAction({
+        documentId: body.documentId,
+        topic: body.topic ?? null,
+        ownedDiagramId,
+        savedMessageId: (savedMsg?.id as string | undefined) ?? null,
+        weakTopics,
+        dueRevisions,
+        foundInDocument: aiResult.data.foundInDocument,
+      });
+    } catch (coachErr) {
+      console.warn("Could not compute coach suggestion:", coachErr);
+    }
+
     return NextResponse.json(
       {
         conversationId,
@@ -398,6 +475,7 @@ export async function POST(request: Request) {
         generalKnowledge,
         pageRefs: cleanPageRefs,
         foundInDocument: aiResult.data.foundInDocument,
+        suggestedAction,
       },
       { headers: { "Server-Timing": `ai;dur=${aiMs}`, "Cache-Control": "no-store" } }
     );
