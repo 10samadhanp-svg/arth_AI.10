@@ -1,25 +1,36 @@
 import type { Metadata } from "next";
 import {
-  Commissioner,
-  Mona_Sans,
-  Noto_Sans_Devanagari,
-  Noto_Sans_Gujarati,
-  Noto_Sans_Kannada,
+  Anek_Devanagari,
+  Anek_Gujarati,
+  Anek_Kannada,
+  Anek_Latin,
   Source_Code_Pro,
 } from "next/font/google";
 import { ServiceWorkerRegister } from "@/components/offline/sw-register";
 import { AuthSessionSync } from "@/components/features/auth/auth-session-sync";
 import "./globals.css";
 
-const monaSans = Mona_Sans({
-  variable: "--font-mona-sans",
+const anekLatin = Anek_Latin({
+  variable: "--font-anek-latin",
   subsets: ["latin"],
   display: "swap",
 });
 
-const commissioner = Commissioner({
-  variable: "--font-commissioner",
-  subsets: ["latin"],
+const anekDevanagari = Anek_Devanagari({
+  variable: "--font-anek-devanagari",
+  subsets: ["devanagari"],
+  display: "swap",
+});
+
+const anekGujarati = Anek_Gujarati({
+  variable: "--font-anek-gujarati",
+  subsets: ["gujarati"],
+  display: "swap",
+});
+
+const anekKannada = Anek_Kannada({
+  variable: "--font-anek-kannada",
+  subsets: ["kannada"],
   display: "swap",
 });
 
@@ -29,34 +40,16 @@ const sourceCodePro = Source_Code_Pro({
   display: "swap",
 });
 
-const notoDevanagari = Noto_Sans_Devanagari({
-  variable: "--font-noto-devanagari",
-  subsets: ["devanagari"],
-  display: "swap",
-});
-
-const notoGujarati = Noto_Sans_Gujarati({
-  variable: "--font-noto-gujarati",
-  subsets: ["gujarati"],
-  display: "swap",
-});
-
-const notoKannada = Noto_Sans_Kannada({
-  variable: "--font-noto-kannada",
-  subsets: ["kannada"],
-  display: "swap",
-});
-
 export const metadata: Metadata = {
   title: "ArthAI",
-  description: "Multilingual visual learning studio for Computer Engineering students.",
+  description: "Multilingual visual learning studio for Computer Engineering learners (18+).",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${monaSans.variable} ${commissioner.variable} ${sourceCodePro.variable} ${notoDevanagari.variable} ${notoGujarati.variable} ${notoKannada.variable} h-full antialiased`}
+      className={`${anekLatin.variable} ${anekDevanagari.variable} ${anekGujarati.variable} ${anekKannada.variable} ${sourceCodePro.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-surface font-sans text-ink flex flex-col">
         <ServiceWorkerRegister />

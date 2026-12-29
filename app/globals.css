@@ -2,41 +2,43 @@
 @source not "../design";
 
 @theme inline {
-  /* Brand & accent colors */
-  --color-primary: #315fa8;
-  --color-primary-hover: #264c8a;
-  --color-highlight: #eaf0fa;
-  --color-on-highlight: #1d3d72;
+  /* Stage 20 Diagram-Lab Brand & accent colors */
+  --color-primary: #2f5ea8;
+  --color-primary-hover: #244b8a;
+  --color-signal: #19b5cc;
+  --color-highlight: #e8f0fb;
+  --color-on-highlight: #173668;
 
-  /* Navy surfaces */
-  --color-sidebar: #101c35;
-  --color-navy-surface: #192945;
-  --color-navy-border: #2b3f63;
-  --color-sidebar-muted: #94a3b8;
-  --color-on-sidebar: #f1f5f9;
+  /* Navy diagram canvas & sidebar */
+  --color-sidebar: #101b36;
+  --color-navy-surface: #18284b;
+  --color-navy-border: #283f6c;
+  --color-sidebar-muted: #9eb0cc;
+  --color-on-sidebar: #f1f5fb;
 
-  /* Light surfaces & borders */
-  --color-surface: #f5f6f8;
+  /* Light calm paper surfaces & borders */
+  --color-surface: #f4f7fb;
   --color-card: #ffffff;
-  --color-surface-muted: #edf0f5;
-  --color-border-subtle: #e1e5ec;
-  --color-border-strong: #c7d0de;
+  --color-surface-muted: #eaf0f7;
+  --color-border-subtle: #dce4f0;
+  --color-border-strong: #c0cde0;
 
   /* Text colors */
-  --color-ink: #182337;
-  --color-ink-muted: #5d677a;
+  --color-ink: #101b36;
+  --color-ink-muted: #526179;
 
-  /* Status colors */
+  /* Status colors (amber #E9A23B tuned dark on light bg for accessible contrast) */
   --color-success: #15803d;
   --color-success-bg: #dcfce7;
-  --color-warning: #b45309;
-  --color-warning-bg: #fef3c7;
+  --color-warning: #9a5b07;
+  --color-warning-accent: #e9a23b;
+  --color-warning-bg: #fef3dc;
   --color-error: #b91c1c;
   --color-error-bg: #fee2e2;
 
-  /* Typography */
-  --font-heading: var(--font-mona-sans), var(--font-noto-devanagari), var(--font-noto-gujarati), var(--font-noto-kannada), sans-serif;
-  --font-sans: var(--font-commissioner), var(--font-noto-devanagari), var(--font-noto-gujarati), var(--font-noto-kannada), sans-serif;
+  /* Unified multilingual Anek typography */
+  --font-heading: var(--font-anek-latin), var(--font-anek-devanagari), var(--font-anek-gujarati), var(--font-anek-kannada), sans-serif;
+  --font-sans: var(--font-anek-latin), var(--font-anek-devanagari), var(--font-anek-gujarati), var(--font-anek-kannada), sans-serif;
   --font-mono: var(--font-source-code-pro), monospace;
 
   /* Radius */

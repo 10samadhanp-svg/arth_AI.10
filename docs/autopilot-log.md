@@ -134,3 +134,20 @@ Order requested: `11, 19, 16, 17, 18, 12, 20, 14, 15`
 
 **Untested:**
 - Live before/after millisecond timings from a running production server with real Supabase/Gemini calls (use `Server-Timing` header in DevTools → Network).
+
+---
+
+## Stage 20: Modern interface (diagram-lab tokens & Anek fonts)
+
+**Status:** DONE — committed on `autopilot` (`lint`, `tsc --noEmit`, `build` passed)
+**Built:**
+- Updated `app/layout.tsx` to load unified multilingual fonts via `next/font/google`: `Anek_Latin`, `Anek_Devanagari`, `Anek_Gujarati`, `Anek_Kannada` (plus `Source_Code_Pro` for mono).
+- Updated `app/globals.css` with Stage 20 diagram-lab tokens (`#101b36` ink navy, `#2f5ea8` ArthAI blue, `#19b5cc` signal cyan, `#e9a23b` amber accent with accessible dark `#9a5b07` warning text, `#f4f7fb` paper, `#ffffff` white).
+- Preserved `prefers-reduced-motion` safeguards.
+- **Scope decision:** Applied via shared global tokens & fonts (zero layout/logic breakage across all student & teacher pages). Individual screen-by-screen structural restyling (e.g. moving dashboard layout around) was skipped for safety during autopilot.
+
+**Manual tests required:**
+- Visually inspect every page at `390px`, `768px`, and desktop widths; verify Marathi/Hindi Devanagari glyphs look crisp and are not clipped, and verify color contrast.
+
+**Untested:**
+- Visual screenshot / contrast audit at `390px`, `768px`, and desktop.
