@@ -75,23 +75,51 @@ function extractMessageText(role: string, content: unknown): string {
 
 export async function POST(request: Request) {
   try {
+    const tTotalStart = performance.now();
     const { supabase, user } = await requireUser();
     const body = await parseJson(request, tutorChatRequestSchema);
 
-    // Verify document ownership (404 for another user's document).
-    const { data: doc, error: docError } = await supabase
-      .from("documents")
-      .select("id, title")
-      .eq("id", body.documentId)
-      .eq("user_id", user.id)
-      .maybeSingle();
+    // Parallelize independent ownership & context lookups to cut sequential DB latency.
+    const tDbStart = performance.now();
+    const [docRes, pagesRes, profileRes, quizListRes] = await Promise.all([
+      supabase
+        .from("documents")
+        .select("id, title")
+        .eq("id", body.documentId)
+        .eq("user_id", user.id)
+        .maybeSingle(),
+      supabase
+        .from("document_pages")
+        .select("page_number, text")
+        .eq("document_id", body.documentId)
+        .eq("user_id", user.id)
+        .order("page_number", { ascending: true }),
+      supabase
+        .from("profiles")
+        .select("share_doubts")
+        .eq("id", user.id)
+        .maybeSingle(),
+      supabase
+        .from("quizzes")
+        .select("topic, questions, results, created_at")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(20),
+    ]);
 
+    const { data: doc, error: docError } = docRes;
     if (docError) {
       console.error("Failed to verify document ownership:", docError);
       throw new ApiError("SERVER", "Could not load document.", true);
     }
     if (!doc) {
       throw new ApiError("NOT_FOUND", "Document not found.", false);
+    }
+
+    const { data: pageRows, error: pagesError } = pagesRes;
+    if (pagesError) {
+      console.error("Failed to read document pages:", pagesError);
+      throw new ApiError("SERVER", "Could not read document pages.", true);
     }
 
     // Load wrong quiz answers directly from the owned quiz on the server (never trust the browser)
@@ -168,19 +196,6 @@ export async function POST(request: Request) {
         throw new ApiError("SERVER", "Could not start conversation.", true);
       }
       conversationId = created.id as string;
-    }
-
-    // Load document pages and retrieve relevant context
-    const { data: pageRows, error: pagesError } = await supabase
-      .from("document_pages")
-      .select("page_number, text")
-      .eq("document_id", body.documentId)
-      .eq("user_id", user.id)
-      .order("page_number", { ascending: true });
-
-    if (pagesError) {
-      console.error("Failed to read document pages:", pagesError);
-      throw new ApiError("SERVER", "Could not read document pages.", true);
     }
 
     const pages = (pageRows ?? []).map((p) => ({
@@ -278,6 +293,8 @@ export async function POST(request: Request) {
       }
     }
 
+    const tDbMs = Math.round(performance.now() - tDbStart);
+
     // Check 40 messages/day BEFORE calling Gemini so failed calls never charge quota
     await checkDailyQuotaAvailable({
       userId: user.id,
@@ -366,13 +383,7 @@ export async function POST(request: Request) {
 
     // Save anonymized doubt ONLY if the student explicitly opted in on the server
     try {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("share_doubts")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      if (profile?.share_doubts === true) {
+      if (profileRes.data?.share_doubts === true) {
         const redacted = redactPii(body.message).slice(0, 1000);
         if (redacted.length >= 2) {
           const admin = createAdminClient();
@@ -410,12 +421,7 @@ export async function POST(request: Request) {
         }
       }
 
-      const { data: quizRows } = await supabase
-        .from("quizzes")
-        .select("topic, questions, results, created_at")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(20);
+      const quizRows = quizListRes.data;
 
       const snapshots: TopicAttemptSnapshot[] = [];
       for (const row of quizRows ?? []) {
@@ -466,6 +472,7 @@ export async function POST(request: Request) {
       console.warn("Could not compute coach suggestion:", coachErr);
     }
 
+    const totalMs = Math.round(performance.now() - tTotalStart);
     return NextResponse.json(
       {
         conversationId,
@@ -477,7 +484,12 @@ export async function POST(request: Request) {
         foundInDocument: aiResult.data.foundInDocument,
         suggestedAction,
       },
-      { headers: { "Server-Timing": `ai;dur=${aiMs}`, "Cache-Control": "no-store" } }
+      {
+        headers: {
+          "Server-Timing": `db;dur=${tDbMs}, ai;dur=${aiMs}, total;dur=${totalMs}`,
+          "Cache-Control": "no-store",
+        },
+      }
     );
   } catch (error) {
     return errorResponse(error);

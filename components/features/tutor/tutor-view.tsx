@@ -194,6 +194,7 @@ export function TutorView({
       : ""
   );
   const [sending, setSending] = useState(false);
+  const [sendingStep, setSendingStep] = useState<string>("");
   const [generatingQuiz, setGeneratingQuiz] = useState(false);
   const [shareDoubts, setShareDoubts] = useState(false);
   const [savingConsent, setSavingConsent] = useState(false);
@@ -655,8 +656,16 @@ export function TutorView({
 
     const activeMode = overrideMode ?? mode;
     setSending(true);
+    setSendingStep("Selecting relevant pages from your document...");
     setErrorMsg(null);
     setAnnouncement("Thinking about your question...");
+
+    const stepTimer1 = setTimeout(() => {
+      setSendingStep("Generating answer and checking citations...");
+    }, 900);
+    const stepTimer2 = setTimeout(() => {
+      setSendingStep("Checking language script and preparing next step...");
+    }, 2800);
 
     try {
       const res = await fetch("/api/tutor/chat", {
@@ -732,6 +741,9 @@ export function TutorView({
       setErrorMsg(msg);
       setAnnouncement(`Error: ${msg}`);
     } finally {
+      clearTimeout(stepTimer1);
+      clearTimeout(stepTimer2);
+      setSendingStep("");
       setSending(false);
     }
   };
@@ -1254,6 +1266,16 @@ export function TutorView({
                 {!sending && <Send className="h-4 w-4" aria-hidden="true" />}
               </Button>
             </form>
+            {(sending && sendingStep) && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex items-center gap-2 text-xs font-medium text-primary"
+              >
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                <span>{sendingStep}</span>
+              </div>
+            )}
             {(recording || transcribing) && (
               <p className="text-xs font-medium text-ink-muted">
                 {recording

@@ -120,3 +120,17 @@ Order requested: `11, 19, 16, 17, 18, 12, 20, 14, 15`
 
 **Untested:**
 - Live end-to-end coach button suggestions with real Supabase quiz + diagram records.
+
+---
+
+## Stage 12: Faster feel
+
+**Status:** DONE — committed on `autopilot` (`lint`, `tsc --noEmit`, `build` passed)
+**Built:**
+- Parallelized `documents`, `document_pages`, `profiles.share_doubts`, and `quizzes` reads in `POST /api/tutor/chat` via `Promise.all` (removed 3–4 sequential DB round trips and removed duplicate `profiles`/`quizzes` reads).
+- Added `Server-Timing: db;dur=..., ai;dur=..., total;dur=...` header on `POST /api/tutor/chat` so live production timings can be inspected directly in DevTools.
+- Added live multi-step waiting progress status inside `components/features/tutor/tutor-view.tsx` (`Selecting relevant pages...` → `Generating answer and checking citations...` → `Checking language script...`).
+- **Decision recorded:** Full token-by-token streaming of structured JSON tutor replies was intentionally skipped because server-side Zod validation + Devanagari/Gujarati/Kannada script checks must verify the entire reply (and retry once on mismatch) before showing it to the student.
+
+**Untested:**
+- Live before/after millisecond timings from a running production server with real Supabase/Gemini calls (use `Server-Timing` header in DevTools → Network).
