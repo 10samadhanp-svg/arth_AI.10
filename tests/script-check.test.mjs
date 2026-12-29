@@ -188,4 +188,28 @@ assert.equal(
   true
 );
 
+// Long Marathi reply tolerates 1 stray wrong-script character
+assert.equal(
+  checkTextMatchesScript(
+    "एएलयू हा संगणकाच्या सीपीयू मधील अत्यंत महत्त्वाचा भाग असून तो सर्व गणितीय आणि तार्किक गणना अचूकपणे पूर्ण करतो आणि निकाल स्टोअर करतो अ.",
+    "mr"
+  ).ok,
+  true
+);
+assert.equal(
+  checkTextMatchesScript(
+    "एएलयू हा संगणकाच्या सीपीयू मधील अत्यंत महत्त्वाचा भाग असून तो सर्व गणितीय आणि तार्किक गणना अचूकपणे पूर्ण करतो आणि निकाल स्टोअर करतो க.",
+    "mr"
+  ).ok,
+  true
+);
+// Two wrong-script chars still rejected
+assert.equal(
+  checkTextMatchesScript(
+    "एएलयू हा संगणकाच्या सीपीयू मधील अत्यंत महत्त्वाचा भाग असून तो सर्व गणितीय आणि तार्किक गणना अचूकपणे पूर्ण करतो आणि निकाल स्टोअर करतो கண.",
+    "mr"
+  ).ok,
+  false
+);
+
 console.log("SCRIPT_CHECK_TESTS_PASSED");

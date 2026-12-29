@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/api/auth";
 import { ApiError, errorResponse } from "@/lib/api/errors";
-import { EXPLAIN_DAILY_LIMIT, bumpDailyUsage } from "@/lib/api/quota";
+import { EXPLAIN_DAILY_LIMIT, bumpDailyUsage, checkDailyQuotaAvailable } from "@/lib/api/quota";
 import { parseJson } from "@/lib/api/validate";
 import { generateConceptExplanation } from "@/lib/ai/gemini";
 import {
@@ -107,19 +107,21 @@ export async function POST(request: Request) {
       }
     }
 
-    // Enforce 40 explanations/day limit via bump_ai_usage (with fallback)
-    await bumpDailyUsage({
+    // Check 40 explanations/day limit BEFORE calling Gemini
+    await checkDailyQuotaAvailable({
       userId: user.id,
       kind: "concept_explain",
       limit: EXPLAIN_DAILY_LIMIT,
     });
 
+    const tAi = performance.now();
     const aiResult = await generateConceptExplanation({
       concept: body.concept,
       language: body.language,
       level: body.level,
       pages: relevantPages,
     });
+    const aiMs = Math.round(performance.now() - tAi);
 
     if (!aiResult.ok) {
       if (aiResult.code === "AI_QUOTA") {
@@ -130,6 +132,13 @@ export async function POST(request: Request) {
       }
       throw new ApiError("AI_BAD_OUTPUT", aiResult.message, true);
     }
+
+    // Charge quota ONLY after Gemini returns a valid explanation
+    await bumpDailyUsage({
+      userId: user.id,
+      kind: "concept_explain",
+      limit: EXPLAIN_DAILY_LIMIT,
+    });
 
     // Sanitize pageRefs against actual pages of the user's document
     const cleanPageRefs = documentId
@@ -165,12 +174,15 @@ export async function POST(request: Request) {
       console.error("Failed to cache explanation:", saveError);
     }
 
-    return NextResponse.json({
-      explanationId: (saved?.id as string | undefined) ?? null,
-      language: body.language,
-      ...finalContent,
-      cached: false,
-    });
+    return NextResponse.json(
+      {
+        explanationId: (saved?.id as string | undefined) ?? null,
+        language: body.language,
+        ...finalContent,
+        cached: false,
+      },
+      { headers: { "Server-Timing": `ai;dur=${aiMs}` } }
+    );
   } catch (error) {
     return errorResponse(error);
   }

@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireApprovedTeacher } from "@/lib/api/auth";
 import { ApiError, errorResponse } from "@/lib/api/errors";
+import {
+  CLUSTER_DAILY_LIMIT,
+  bumpDailyUsage,
+  checkDailyQuotaAvailable,
+} from "@/lib/api/quota";
 import { parseJson } from "@/lib/api/validate";
 import { clusterDoubtsWithGemini } from "@/lib/ai/gemini";
 import { redactPii } from "@/lib/doubts/privacy";
@@ -13,14 +18,25 @@ const clusterRequestSchema = z.object({
 
 export async function POST(request: Request) {
   try {
-    await requireApprovedTeacher();
-    await parseJson(request, clusterRequestSchema);
+    const { user } = await requireApprovedTeacher();
+    const body = await parseJson(request, clusterRequestSchema);
+
+    await checkDailyQuotaAvailable({
+      userId: user.id,
+      kind: "doubt_cluster",
+      limit: CLUSTER_DAILY_LIMIT,
+    });
+
+    const sinceIso = new Date(
+      Date.now() - body.days * 24 * 60 * 60 * 1000
+    ).toISOString();
 
     const admin = createAdminClient();
     const { data: rows, error: readErr } = await admin
       .from("student_doubts")
       .select("id, topic, question")
-      .eq("is_demo", false);
+      .eq("is_demo", false)
+      .gte("created_at", sinceIso);
 
     if (readErr) {
       console.error("Failed to load doubts for clustering:", readErr);
@@ -43,6 +59,12 @@ export async function POST(request: Request) {
     }));
 
     const { clusters, usedFallback } = await clusterDoubtsWithGemini(prepared);
+
+    await bumpDailyUsage({
+      userId: user.id,
+      kind: "doubt_cluster",
+      limit: CLUSTER_DAILY_LIMIT,
+    });
 
     // Replace real clusters only
     await admin

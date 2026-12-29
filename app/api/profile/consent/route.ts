@@ -35,14 +35,24 @@ export async function PATCH(request: Request) {
     const { supabase, user } = await requireUser();
     const body = await parseJson(request, consentSchema);
 
-    const { error } = await supabase
+    const { data: updated, error } = await supabase
       .from("profiles")
       .update({ share_doubts: body.shareDoubts })
-      .eq("id", user.id);
+      .eq("id", user.id)
+      .select("id")
+      .maybeSingle();
 
     if (error) {
       console.error("Failed to update consent setting:", error);
       throw new ApiError("SERVER", "Could not update sharing setting.", true);
+    }
+
+    if (!updated) {
+      throw new ApiError(
+        "NOT_FOUND",
+        "Your profile record was not found. Sharing setting was not updated.",
+        false
+      );
     }
 
     return NextResponse.json({ shareDoubts: body.shareDoubts });

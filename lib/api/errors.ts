@@ -9,6 +9,7 @@ export type ApiErrorCode =
   | "UNSUPPORTED_TYPE"
   | "RATE_LIMITED"
   | "AI_QUOTA"
+  | "AI_BUSY"
   | "AI_BAD_OUTPUT"
   | "SERVER";
 
@@ -21,6 +22,7 @@ const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
   UNSUPPORTED_TYPE: 415,
   RATE_LIMITED: 429,
   AI_QUOTA: 429,
+  AI_BUSY: 503,
   AI_BAD_OUTPUT: 502,
   SERVER: 500,
 };

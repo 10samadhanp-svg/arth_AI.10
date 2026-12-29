@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/api/auth";
 import { ApiError, errorResponse } from "@/lib/api/errors";
-import { TUTOR_DAILY_LIMIT, bumpDailyUsage } from "@/lib/api/quota";
+import { TUTOR_DAILY_LIMIT, bumpDailyUsage, checkDailyQuotaAvailable } from "@/lib/api/quota";
 import { parseJson } from "@/lib/api/validate";
 import {
   generateTutorAnswer,
@@ -222,13 +222,14 @@ export async function POST(request: Request) {
       }
     }
 
-    // Enforce 40 messages/day with bump_ai_usage (with fallback)
-    await bumpDailyUsage({
+    // Check 40 messages/day BEFORE calling Gemini so failed calls never charge quota
+    await checkDailyQuotaAvailable({
       userId: user.id,
       kind: "tutor_chat",
       limit: TUTOR_DAILY_LIMIT,
     });
 
+    const tAi = performance.now();
     const aiResult = await generateTutorAnswer({
       message: body.message,
       topic: body.topic,
@@ -240,6 +241,7 @@ export async function POST(request: Request) {
       history,
       weakAnswers,
     });
+    const aiMs = Math.round(performance.now() - tAi);
 
     if (!aiResult.ok) {
       if (aiResult.code === "AI_QUOTA") {
@@ -250,6 +252,13 @@ export async function POST(request: Request) {
       }
       throw new ApiError("AI_BAD_OUTPUT", aiResult.message, true);
     }
+
+    // Increment daily quota ONLY after a valid tutor answer succeeds
+    await bumpDailyUsage({
+      userId: user.id,
+      kind: "tutor_chat",
+      limit: TUTOR_DAILY_LIMIT,
+    });
 
     const cleanPageRefs = aiResult.data.foundInDocument
       ? Array.from(
@@ -328,15 +337,18 @@ export async function POST(request: Request) {
       console.warn("Could not save opted-in doubt:", doubtErr);
     }
 
-    return NextResponse.json({
-      conversationId,
-      messageId: (savedMsg?.id as string | undefined) ?? null,
-      answer: answerPayload,
-      fromDocument,
-      generalKnowledge,
-      pageRefs: cleanPageRefs,
-      foundInDocument: aiResult.data.foundInDocument,
-    });
+    return NextResponse.json(
+      {
+        conversationId,
+        messageId: (savedMsg?.id as string | undefined) ?? null,
+        answer: answerPayload,
+        fromDocument,
+        generalKnowledge,
+        pageRefs: cleanPageRefs,
+        foundInDocument: aiResult.data.foundInDocument,
+      },
+      { headers: { "Server-Timing": `ai;dur=${aiMs}`, "Cache-Control": "no-store" } }
+    );
   } catch (error) {
     return errorResponse(error);
   }

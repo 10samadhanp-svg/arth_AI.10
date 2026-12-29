@@ -77,17 +77,20 @@ export async function GET() {
     ).slice(0, 6);
 
     // NEVER return student names, emails, user IDs, or exact student questions.
-    return NextResponse.json({
-      totals: {
-        doubts: totalVisibleDoubts,
-        clusters: visibleClusters.length,
-        topics: topics.length,
+    return NextResponse.json(
+      {
+        totals: {
+          doubts: totalVisibleDoubts,
+          clusters: visibleClusters.length,
+          topics: topics.length,
+        },
+        topics,
+        clusters: visibleClusters,
+        suggestions,
+        minStudentsRequired: MIN_DISTINCT_STUDENTS_REAL,
       },
-      topics,
-      clusters: visibleClusters,
-      suggestions,
-      minStudentsRequired: MIN_DISTINCT_STUDENTS_REAL,
-    });
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (error) {
     return errorResponse(error);
   }

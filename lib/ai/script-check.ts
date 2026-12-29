@@ -165,7 +165,10 @@ export function checkTextMatchesScript(
   const latinCount = latinMatches.length;
   const wrongScriptCount = Math.max(0, allIndicMatches.length - targetCount);
 
-  if (wrongScriptCount > 0) {
+  // Tolerate 1 stray non-target Indic glyph in a long (>= 50 char) reply
+  // so valid Marathi/Hindi explanations are not dropped over a single token.
+  const tolerantWrongLimit = targetCount >= 50 ? 1 : 0;
+  if (wrongScriptCount > tolerantWrongLimit) {
     return {
       ok: false,
       ratio: targetCount / Math.max(1, targetCount + latinCount + wrongScriptCount),

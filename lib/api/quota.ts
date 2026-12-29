@@ -10,6 +10,7 @@ export const TUTOR_DAILY_LIMIT = 40;
 export const TRANSCRIBE_DAILY_LIMIT = 40;
 export const AUDIO_DAILY_LIMIT = 10;
 export const QUIZ_DAILY_LIMIT = 10;
+export const CLUSTER_DAILY_LIMIT = 10;
 
 export interface QuotaCheckResult {
   used: number;

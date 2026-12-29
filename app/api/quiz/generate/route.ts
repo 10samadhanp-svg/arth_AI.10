@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/lib/api/auth";
 import { ApiError, errorResponse } from "@/lib/api/errors";
-import { QUIZ_DAILY_LIMIT, bumpDailyUsage } from "@/lib/api/quota";
+import { QUIZ_DAILY_LIMIT, bumpDailyUsage, checkDailyQuotaAvailable } from "@/lib/api/quota";
 import { parseJson } from "@/lib/api/validate";
 import { generateQuizWithGemini } from "@/lib/ai/gemini";
 import {
@@ -116,13 +116,14 @@ export async function POST(request: Request) {
       topic: effectiveTopic,
     });
 
-    // Limit 10 quizzes a day with bump_ai_usage
-    await bumpDailyUsage({
+    // Check quota BEFORE Gemini so failed generations do not burn daily quota.
+    await checkDailyQuotaAvailable({
       userId: user.id,
       kind: "quiz_generate",
       limit: QUIZ_DAILY_LIMIT,
     });
 
+    const tStart = performance.now();
     const aiResult = await generateQuizWithGemini({
       topic: effectiveTopic,
       language: body.language,
@@ -132,6 +133,7 @@ export async function POST(request: Request) {
       previousQuestions,
       difficulty: body.difficulty,
     });
+    const aiMs = Math.round(performance.now() - tStart);
 
     if (!aiResult.ok) {
       if (aiResult.code === "AI_QUOTA") {
@@ -140,8 +142,23 @@ export async function POST(request: Request) {
       if (aiResult.code === "NOT_CONFIGURED") {
         throw new ApiError("SERVER", aiResult.message, false);
       }
-      throw new ApiError("AI_BAD_OUTPUT", aiResult.message, true);
+      const busy =
+        /503|busy|overload|unavailable|timeout/i.test(aiResult.message);
+      throw new ApiError(
+        busy ? "AI_BUSY" : "AI_BAD_OUTPUT",
+        busy
+          ? "The AI model is busy right now. Your daily quiz quota was not used. Please try again in a moment."
+          : aiResult.message,
+        true
+      );
     }
+
+    // Charge daily quota ONLY after Gemini returns a valid quiz.
+    await bumpDailyUsage({
+      userId: user.id,
+      kind: "quiz_generate",
+      limit: QUIZ_DAILY_LIMIT,
+    });
 
     // Save quiz (including hidden answer key) using the server-only admin client
     const { data: savedQuiz, error: saveError } = await admin
@@ -165,7 +182,13 @@ export async function POST(request: Request) {
 
     // Return ONLY quizId, questions, and options — NEVER the answer key
     return NextResponse.json(
-      toPublicQuizGenerateResponse(savedQuiz.id as string, aiResult.questions)
+      toPublicQuizGenerateResponse(savedQuiz.id as string, aiResult.questions),
+      {
+        headers: {
+          "Server-Timing": `ai;dur=${aiMs}`,
+          "Cache-Control": "no-store",
+        },
+      }
     );
   } catch (error) {
     return errorResponse(error);

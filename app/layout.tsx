@@ -8,6 +8,7 @@ import {
   Source_Code_Pro,
 } from "next/font/google";
 import { ServiceWorkerRegister } from "@/components/offline/sw-register";
+import { AuthSessionSync } from "@/components/features/auth/auth-session-sync";
 import "./globals.css";
 
 const monaSans = Mona_Sans({
@@ -59,6 +60,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full bg-surface font-sans text-ink flex flex-col">
         <ServiceWorkerRegister />
+        <AuthSessionSync />
         {children}
       </body>
     </html>
