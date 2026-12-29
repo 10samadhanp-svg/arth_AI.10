@@ -28,3 +28,37 @@ export async function requireUser() {
 
   return { supabase, user };
 }
+
+/**
+ * Requires a signed-in user whose database profile has BOTH
+ * `role = 'teacher'` AND `teacher_approved = true`.
+ * Enforced strictly on the server — never trusts client state or JWT metadata.
+ */
+export async function requireApprovedTeacher() {
+  const { supabase, user } = await requireUser();
+
+  const { data: profile, error } = await supabase
+    .from("profiles")
+    .select("role, teacher_approved")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Failed to verify teacher role:", error);
+    throw new ApiError("SERVER", "Could not verify account permissions.", true);
+  }
+
+  if (
+    !profile ||
+    profile.role !== "teacher" ||
+    profile.teacher_approved !== true
+  ) {
+    throw new ApiError(
+      "FORBIDDEN",
+      "Approved teacher access is required for insights.",
+      false
+    );
+  }
+
+  return { supabase, user };
+}

@@ -170,6 +170,8 @@ export function TutorView({
   );
   const [sending, setSending] = useState(false);
   const [generatingQuiz, setGeneratingQuiz] = useState(false);
+  const [shareDoubts, setShareDoubts] = useState(false);
+  const [savingConsent, setSavingConsent] = useState(false);
   const [quizModalOpen, setQuizModalOpen] = useState(false);
   const [quizLanguage, setQuizLanguage] = useState<SupportedLanguage>("en");
   const [recording, setRecording] = useState(false);
@@ -558,6 +560,54 @@ export function TutorView({
       active = false;
     };
   }, [initialDocumentId]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/profile/consent")
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return (await res.json()) as { shareDoubts?: boolean };
+      })
+      .then((json) => {
+        if (active && json) {
+          setShareDoubts(json.shareDoubts === true);
+        }
+      })
+      .catch(() => {
+        // Default stays off (false).
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleToggleConsent = async () => {
+    if (savingConsent) return;
+    const next = !shareDoubts;
+    setSavingConsent(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/profile/consent", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shareDoubts: next }),
+      });
+      if (!res.ok) {
+        setErrorMsg("Could not update your sharing setting. Please try again.");
+        return;
+      }
+      setShareDoubts(next);
+      setAnnouncement(
+        next
+          ? "Anonymous doubt sharing turned on."
+          : "Anonymous doubt sharing turned off."
+      );
+    } catch {
+      setErrorMsg("Network error while updating your sharing setting.");
+    } finally {
+      setSavingConsent(false);
+    }
+  };
 
   const handleNewConversation = () => {
     stopAudioPlayback();
@@ -1115,6 +1165,34 @@ export function TutorView({
                   : "Transcribing your voice into the question box…"}
               </p>
             )}
+
+            <div className="flex items-start gap-2.5 border-t border-border-subtle pt-2.5">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={shareDoubts}
+                disabled={savingConsent}
+                onClick={() => void handleToggleConsent()}
+                className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 ${
+                  shareDoubts
+                    ? "border-primary bg-primary"
+                    : "border-border-strong bg-surface-muted"
+                }`}
+              >
+                <span
+                  className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
+                    shareDoubts ? "translate-x-4" : "translate-x-0.5"
+                  }`}
+                />
+              </button>
+              <span className="text-[11px] leading-snug text-ink-muted">
+                <strong className="font-medium text-ink">
+                  Share questions anonymously
+                </strong>{" "}
+                — Help teachers spot common confusing topics. Your name, email,
+                and student ID are never shared. (Off by default.)
+              </span>
+            </div>
           </Card>
         </>
       )}

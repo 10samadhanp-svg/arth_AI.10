@@ -36,9 +36,9 @@ export const defaultWorkspaceNavItems: SidebarNavItem[] = [
 ];
 
 export const defaultUser: SidebarUser = {
-  name: "Aarav Kulkarni",
-  subtitle: "B.Tech ECE · Sem 4",
-  initials: "AK",
+  name: "Student",
+  subtitle: "ArthAI Workspace",
+  initials: "ST",
 };
 
 const iconMap = {

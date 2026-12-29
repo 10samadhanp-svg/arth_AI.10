@@ -6,7 +6,6 @@ import { AlertCircle, MessageSquare, Sparkles, Volume2 } from "lucide-react";
 import { Badge, Button, Card, Select, TextField } from "@/components/ui";
 import { AudioPlayer } from "@/components/learning/audio-player";
 import { SaveBundleButton } from "@/components/learning/save-bundle-button";
-import { CONCEPT_BRIDGE_ITEMS } from "@/lib/demo-data";
 import {
   LANGUAGE_LABELS,
   SUPPORTED_LANGUAGES,
@@ -36,8 +35,14 @@ interface ExplanationViewData {
   takeaway: string;
   pageRefs: number[];
   cached?: boolean;
-  isDemo?: boolean;
 }
+
+const PROMPT_SUGGESTIONS = [
+  "Arithmetic Logic Unit (ALU)",
+  "Instruction Pipelining",
+  "Cache Memory Mapping",
+  "Control Unit",
+];
 
 const LANGUAGE_SELECT_OPTIONS = SUPPORTED_LANGUAGES.map((code) => {
   const meta = LANGUAGE_LABELS[code];
@@ -59,28 +64,12 @@ function getTermPositions(count: number): Array<{ x: number; y: number }> {
   }));
 }
 
-const INITIAL_DEMO: ExplanationViewData = {
-  explanationId: null,
-  concept: CONCEPT_BRIDGE_ITEMS[0].concept,
-  language: "mr",
-  original: CONCEPT_BRIDGE_ITEMS[0].original,
-  simpleEnglish: CONCEPT_BRIDGE_ITEMS[0].simpleEnglish,
-  localized: CONCEPT_BRIDGE_ITEMS[0].marathi,
-  terms: CONCEPT_BRIDGE_ITEMS[0].terms,
-  analogy: CONCEPT_BRIDGE_ITEMS[0].analogy,
-  takeaway: CONCEPT_BRIDGE_ITEMS[0].takeaway,
-  pageRefs: [],
-  isDemo: true,
-};
-
 export function ConceptBridgeView() {
   const [docs, setDocs] = useState<DocumentOption[]>([]);
   const [documentId, setDocumentId] = useState<string>("");
-  const [conceptInput, setConceptInput] = useState(
-    CONCEPT_BRIDGE_ITEMS[0].concept
-  );
+  const [conceptInput, setConceptInput] = useState("");
   const [language, setLanguage] = useState<SupportedLanguage>("mr");
-  const [active, setActive] = useState<ExplanationViewData>(INITIAL_DEMO);
+  const [active, setActive] = useState<ExplanationViewData | null>(null);
   const [selectedTermIndex, setSelectedTermIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -178,7 +167,6 @@ export function ConceptBridgeView() {
         takeaway: json.takeaway ?? "",
         pageRefs: Array.isArray(json.pageRefs) ? json.pageRefs : [],
         cached: Boolean(json.cached),
-        isDemo: false,
       });
       setSelectedTermIndex(0);
       setStatusMessage(
@@ -196,7 +184,7 @@ export function ConceptBridgeView() {
   };
 
   const handleListenLocalized = async () => {
-    if (audioLoading || !active.explanationId) return;
+    if (audioLoading || !active?.explanationId) return;
     setAudioLoading(true);
     setAudioError(null);
     setStatusMessage(`Generating ${langMeta.name} audio...`);
@@ -240,10 +228,12 @@ export function ConceptBridgeView() {
     void requestExplanation(conceptInput, language, documentId);
   };
 
-  const langMeta = LANGUAGE_LABELS[active.language];
+  const langMeta = LANGUAGE_LABELS[active?.language ?? language];
   const selectedLangMeta = LANGUAGE_LABELS[language];
-  const termPositions = getTermPositions(active.terms.length);
-  const selectedTerm = active.terms[selectedTermIndex] ?? active.terms[0];
+  const termPositions = getTermPositions(active?.terms.length ?? 0);
+  const selectedTerm = active
+    ? (active.terms[selectedTermIndex] ?? active.terms[0])
+    : undefined;
 
   const documentOptions = [
     { value: "", label: "No document (general concept)" },
@@ -251,9 +241,9 @@ export function ConceptBridgeView() {
   ];
 
   const shortCenterLabel =
-    active.concept.length > 20
+    active && active.concept.length > 20
       ? `${active.concept.slice(0, 18)}…`
-      : active.concept;
+      : (active?.concept ?? "");
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
@@ -270,13 +260,13 @@ export function ConceptBridgeView() {
               <h1 className="font-heading text-2xl font-semibold tracking-tight text-ink">
                 Connect Ideas. Discover Relationships.
               </h1>
-              {active.isDemo ? (
-                <Badge variant="warning">Demo data</Badge>
-              ) : active.cached ? (
-                <Badge variant="neutral">Cached</Badge>
-              ) : (
-                <Badge variant="success">Live AI</Badge>
-              )}
+              {active ? (
+                active.cached ? (
+                  <Badge variant="neutral">Cached</Badge>
+                ) : (
+                  <Badge variant="success">Live AI</Badge>
+                )
+              ) : null}
               {selectedLangMeta.beta && (
                 <Badge variant="warning">Beta language</Badge>
               )}
@@ -290,9 +280,9 @@ export function ConceptBridgeView() {
           <div className="flex flex-wrap items-center gap-2">
             <SaveBundleButton
               itemType="concept"
-              sourceId={active.explanationId}
-              title={active.concept}
-              disabled={active.isDemo || !active.explanationId}
+              sourceId={active?.explanationId ?? null}
+              title={active?.concept}
+              disabled={!active?.explanationId}
               label="Save"
               className="h-10"
             />
@@ -354,18 +344,17 @@ export function ConceptBridgeView() {
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-ink-muted">Suggested concepts:</span>
-          {CONCEPT_BRIDGE_ITEMS.map((item) => {
+          <span className="text-xs text-ink-muted">Quick topics:</span>
+          {PROMPT_SUGGESTIONS.map((label) => {
             const isActive =
-              active.concept.toLowerCase() === item.concept.toLowerCase();
+              active?.concept.toLowerCase() === label.toLowerCase();
             return (
               <button
-                key={item.id}
+                key={label}
                 type="button"
                 disabled={loading}
                 onClick={() => {
-                  setConceptInput(item.concept);
-                  void requestExplanation(item.concept, language, documentId);
+                  setConceptInput(label);
                 }}
                 className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors duration-150 cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                   isActive
@@ -373,14 +362,28 @@ export function ConceptBridgeView() {
                     : "border-border-subtle bg-surface-muted text-ink hover:border-border-strong"
                 }`}
               >
-                {item.concept}
+                {label}
               </button>
             );
           })}
         </div>
       </Card>
 
-      {/* Main split: Term map + 6 explanation cards */}
+      {/* Main split or clean empty state */}
+      {!active ? (
+        <Card className="flex flex-col items-center gap-2.5 py-14 text-center">
+          <Sparkles className="h-7 w-7 text-primary" aria-hidden="true" />
+          <h2 className="font-heading text-lg font-semibold text-ink">
+            Ready to explain a concept
+          </h2>
+          <p className="max-w-md text-sm text-ink-muted">
+            Enter a Computer Engineering concept above, optionally pick one of
+            your uploaded documents, and click{" "}
+            <strong className="font-medium text-ink">Explain Concept</strong> to
+            generate a real explanation and term map.
+          </p>
+        </Card>
+      ) : (
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_390px] xl:items-start">
         {/* Centered navy relationship map */}
         <section
@@ -575,7 +578,7 @@ export function ConceptBridgeView() {
               <Button
                 variant="outline"
                 loading={audioLoading}
-                disabled={audioLoading || active.isDemo || !active.explanationId}
+                disabled={audioLoading || !active.explanationId}
                 onClick={() => void handleListenLocalized()}
                 className="h-8 px-2.5 text-xs"
               >
@@ -588,9 +591,9 @@ export function ConceptBridgeView() {
             <p className="text-xs leading-relaxed text-ink">
               {active.localized}
             </p>
-            {(active.isDemo || !active.explanationId) && (
+            {!active.explanationId && (
               <p className="text-[11px] text-ink-muted">
-                Click Explain Concept first to generate audio for this explanation.
+                Audio is available after this explanation is saved.
               </p>
             )}
             {audioError && (
@@ -658,6 +661,7 @@ export function ConceptBridgeView() {
           </div>
         </Card>
       </div>
+      )}
     </div>
   );
 }

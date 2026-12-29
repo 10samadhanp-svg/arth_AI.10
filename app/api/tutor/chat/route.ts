@@ -13,6 +13,7 @@ import {
 } from "@/lib/ai/quiz";
 import { retrieveDocumentContext } from "@/lib/ai/retrieval";
 import { tutorChatRequestSchema } from "@/lib/ai/schemas";
+import { redactPii } from "@/lib/doubts/privacy";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 function stripPageTags(text: string): string {
@@ -296,6 +297,35 @@ export async function POST(request: Request) {
 
     if (msgError) {
       console.error("Failed to save tutor message:", msgError);
+    }
+
+    // Save anonymized doubt ONLY if the student explicitly opted in on the server
+    try {
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("share_doubts")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (profile?.share_doubts === true) {
+        const redacted = redactPii(body.message).slice(0, 1000);
+        if (redacted.length >= 2) {
+          const admin = createAdminClient();
+          await admin.from("student_doubts").insert({
+            user_id: user.id,
+            topic: (body.topic?.trim() || (doc.title as string) || "General").slice(
+              0,
+              120
+            ),
+            question: redacted,
+            language: body.language,
+            cluster_id: null,
+            is_demo: false,
+          });
+        }
+      }
+    } catch (doubtErr) {
+      console.warn("Could not save opted-in doubt:", doubtErr);
     }
 
     return NextResponse.json({

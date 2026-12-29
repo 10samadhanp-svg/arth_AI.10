@@ -23,7 +23,9 @@ import {
   type BundleItemType,
 } from "@/lib/bundles/snapshot";
 import {
+  deleteOfflineBundle,
   downloadAndSaveBundle,
+  getActiveOfflineUser,
   getDownloadedBundleIds,
 } from "@/lib/offline/store";
 
@@ -245,6 +247,24 @@ export function LibraryView() {
     };
   }, []);
 
+  const handleRemoveOfflineCopy = async (bundleId: string) => {
+    const activeUser = getActiveOfflineUser();
+    if (!activeUser) return;
+    try {
+      await deleteOfflineBundle(activeUser, bundleId);
+      setDownloadedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(bundleId);
+        return next;
+      });
+    } catch {
+      setDownloadError({
+        bundleId,
+        message: "Could not remove the offline copy from this device.",
+      });
+    }
+  };
+
   const handleDownloadBundle = async (item: SavedBundleItem) => {
     if (downloadingId) return;
     setDownloadingId(item.id);
@@ -259,6 +279,56 @@ export function LibraryView() {
     } catch (err) {
       setDownloadError({
         bundleId: item.id,
+        message:
+          err instanceof Error
+            ? err.message
+            : "Could not download all files for offline use.",
+      });
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
+  const handleDownloadDocument = async (doc: UploadedDocumentSummary) => {
+    if (downloadingId) return;
+    const key = `doc:${doc.id}`;
+    setDownloadingId(key);
+    setDownloadError(null);
+    try {
+      const saveRes = await fetch("/api/bundles", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          itemType: "lesson",
+          sourceId: doc.id,
+          title: doc.title,
+        }),
+      });
+      const saveJson = (await saveRes.json().catch(() => ({}))) as {
+        bundleId?: string;
+        alreadySaved?: boolean;
+        error?: { message?: string };
+      };
+      if (!saveRes.ok || !saveJson.bundleId) {
+        throw new Error(
+          saveJson.error?.message ?? "Could not save this document as an offline bundle."
+        );
+      }
+
+      const bundleId = saveJson.bundleId;
+      await downloadAndSaveBundle(bundleId);
+      setDownloadedIds((prev) => {
+        const next = new Set(prev);
+        next.add(bundleId);
+        return next;
+      });
+
+      if (!saveJson.alreadySaved) {
+        await loadLibrary();
+      }
+    } catch (err) {
+      setDownloadError({
+        bundleId: key,
         message:
           err instanceof Error
             ? err.message
@@ -645,31 +715,47 @@ export function LibraryView() {
                           Open
                         </Link>
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          disabled={downloadingId !== null}
-                          onClick={() => void handleDownloadBundle(item)}
-                          className={`inline-flex h-7 items-center gap-1 rounded-badge border px-2 text-[11px] font-medium cursor-pointer disabled:opacity-55 ${
-                            downloadedIds.has(item.id)
-                              ? "border-success/40 bg-success-bg/60 text-success"
-                              : "border-border-subtle bg-surface text-ink hover:border-border-strong"
-                          }`}
-                        >
-                          {downloadedIds.has(item.id) ? (
-                            <>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {downloadedIds.has(item.id) ? (
+                          <>
+                            <span className="inline-flex h-7 items-center gap-1 rounded-badge border border-success/40 bg-success-bg/60 px-2 text-[11px] font-medium text-success">
                               <Check className="h-3 w-3" aria-hidden="true" />
                               <span>Downloaded</span>
-                            </>
-                          ) : downloadingId === item.id ? (
-                            <span>Downloading...</span>
-                          ) : (
-                            <>
-                              <Download className="h-3 w-3" aria-hidden="true" />
-                              <span>Download</span>
-                            </>
-                          )}
-                        </button>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void handleRemoveOfflineCopy(item.id)}
+                              className="inline-flex h-7 items-center rounded-badge border border-border-subtle bg-surface px-2 text-[11px] font-medium text-ink-muted cursor-pointer hover:border-border-strong hover:text-ink"
+                            >
+                              Remove
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={downloadingId !== null}
+                            onClick={() => void handleDownloadBundle(item)}
+                            className={`inline-flex h-7 items-center gap-1 rounded-badge border px-2 text-[11px] font-medium cursor-pointer disabled:opacity-55 ${
+                              downloadError?.bundleId === item.id
+                                ? "border-error/40 bg-error-bg/50 text-error hover:bg-error-bg"
+                                : "border-border-subtle bg-surface text-ink hover:border-border-strong"
+                            }`}
+                          >
+                            {downloadingId === item.id ? (
+                              <span>Downloading...</span>
+                            ) : downloadError?.bundleId === item.id ? (
+                              <>
+                                <Download className="h-3 w-3" aria-hidden="true" />
+                                <span>Retry</span>
+                              </>
+                            ) : (
+                              <>
+                                <Download className="h-3 w-3" aria-hidden="true" />
+                                <span>Download</span>
+                              </>
+                            )}
+                          </button>
+                        )}
                         <button
                           type="button"
                           aria-label={`Remove ${item.title} from library`}
@@ -763,31 +849,49 @@ export function LibraryView() {
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   </div>
-                  <Button
-                    variant="outline"
-                    loading={downloadingId === selected.id}
-                    disabled={downloadingId !== null}
-                    onClick={() => void handleDownloadBundle(selected)}
-                    className={`h-9 w-full text-xs ${
-                      downloadedIds.has(selected.id)
-                        ? "border-success/40 bg-success-bg/60 text-success"
-                        : ""
-                    }`}
-                  >
-                    {downloadingId !== selected.id &&
-                      (downloadedIds.has(selected.id) ? (
+                  {downloadedIds.has(selected.id) ? (
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-control border border-success/40 bg-success-bg/60 px-3 text-xs font-medium text-success">
                         <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                      ) : (
+                        <span>Downloaded</span>
+                      </span>
+                      <Button
+                        variant="outline"
+                        onClick={() => void handleRemoveOfflineCopy(selected.id)}
+                        className="h-9 px-3 text-xs"
+                      >
+                        Remove offline
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      loading={downloadingId === selected.id}
+                      disabled={downloadingId !== null}
+                      onClick={() => void handleDownloadBundle(selected)}
+                      className={`h-9 w-full text-xs ${
+                        downloadError?.bundleId === selected.id
+                          ? "border-error/40 bg-error-bg/50 text-error hover:bg-error-bg"
+                          : ""
+                      }`}
+                    >
+                      {downloadingId !== selected.id && (
                         <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                      ))}
-                    <span>
-                      {downloadedIds.has(selected.id)
-                        ? "Downloaded"
-                        : downloadingId === selected.id
+                      )}
+                      <span>
+                        {downloadingId === selected.id
                           ? "Downloading..."
-                          : "Download for Offline"}
-                    </span>
-                  </Button>
+                          : downloadError?.bundleId === selected.id
+                            ? "Retry Download"
+                            : "Download for Offline"}
+                      </span>
+                    </Button>
+                  )}
+                  {downloadError?.bundleId === selected.id && (
+                    <p role="alert" className="text-[11px] font-medium text-error">
+                      {downloadError.message}
+                    </p>
+                  )}
                 </div>
               </Card>
             )}
@@ -853,6 +957,15 @@ export function LibraryView() {
                     ? "error"
                     : "warning";
 
+              const docKey = `doc:${doc.id}`;
+              const isDocDownloading = downloadingId === docKey;
+              const isDocDownloaded = bundles.some(
+                (b) =>
+                  b.itemType === "lesson" &&
+                  b.documentId === doc.id &&
+                  downloadedIds.has(b.id)
+              );
+
               return (
                 <Card key={doc.id} className="flex flex-col gap-3 p-4">
                   <div className="flex items-center justify-between gap-2">
@@ -870,22 +983,53 @@ export function LibraryView() {
                       {doc.pageCount === 1 ? "page" : "pages"}
                     </p>
                   </div>
-                  <div className="mt-auto flex items-center justify-between border-t border-border-subtle pt-3">
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-3">
                     <Link
                       href={`/studio/${doc.id}`}
                       className="text-xs font-medium text-primary hover:text-primary-hover hover:underline"
                     >
                       Open in Studio
                     </Link>
-                    <button
-                      type="button"
-                      aria-label={`Delete ${doc.title}`}
-                      onClick={() => setDocToDelete(doc)}
-                      className="flex h-7 w-7 items-center justify-center rounded-badge text-ink-muted transition-colors cursor-pointer hover:bg-error-bg hover:text-error focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={downloadingId !== null || doc.status !== "ready"}
+                        onClick={() => void handleDownloadDocument(doc)}
+                        className={`inline-flex h-7 items-center gap-1 rounded-badge border px-2 text-[11px] font-medium cursor-pointer disabled:opacity-55 ${
+                          isDocDownloaded
+                            ? "border-success/40 bg-success-bg/60 text-success"
+                            : "border-border-subtle bg-surface text-ink hover:border-border-strong"
+                        }`}
+                      >
+                        {isDocDownloaded ? (
+                          <>
+                            <Check className="h-3 w-3" aria-hidden="true" />
+                            <span>Downloaded</span>
+                          </>
+                        ) : isDocDownloading ? (
+                          <span>Downloading...</span>
+                        ) : (
+                          <>
+                            <Download className="h-3 w-3" aria-hidden="true" />
+                            <span>Download</span>
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${doc.title}`}
+                        onClick={() => setDocToDelete(doc)}
+                        className="flex h-7 w-7 items-center justify-center rounded-badge text-ink-muted transition-colors cursor-pointer hover:bg-error-bg hover:text-error focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
+                  {downloadError?.bundleId === docKey && (
+                    <p role="alert" className="text-[11px] font-medium text-error">
+                      {downloadError.message}
+                    </p>
+                  )}
                 </Card>
               );
             })}

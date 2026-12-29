@@ -224,7 +224,7 @@ export function StudentRegisterForm() {
             label="Full name"
             required
             autoComplete="name"
-            placeholder="e.g. Aarav Kulkarni"
+            placeholder="Your full name"
             value={fullName}
             error={errors.fullName}
             onChange={(event) => {

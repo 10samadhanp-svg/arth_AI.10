@@ -9,7 +9,7 @@ import {
   TrendingUp,
   UserCheck,
 } from "lucide-react";
-import { Badge, Button, Card } from "@/components/ui";
+import { Badge, Card } from "@/components/ui";
 
 const studentFeatures = [
   "Learn difficult concepts",
@@ -47,9 +47,6 @@ export default function WelcomePage() {
           </div>
         </div>
 
-        <Badge variant="navy" className="rounded-full px-3">
-          Prototype Showcase
-        </Badge>
       </header>
 
       <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center px-4 py-12 sm:px-6">
@@ -155,9 +152,13 @@ export default function WelcomePage() {
               ))}
             </ul>
 
-            <Button variant="navy" disabled className="mt-1 w-full">
-              Coming soon
-            </Button>
+            <Link
+              href="/login/teacher"
+              className="mt-1 inline-flex h-11 w-full items-center justify-center gap-2 rounded-control bg-sidebar px-4 text-sm font-medium text-on-sidebar transition-colors duration-150 hover:bg-navy-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <span>Continue as Teacher</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
           </Card>
         </div>
       </main>

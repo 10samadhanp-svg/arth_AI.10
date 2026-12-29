@@ -15,11 +15,6 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/layout";
 import { Badge, Button, Card, ProgressBar } from "@/components/ui";
-import { CpuDiagram } from "@/components/features/cpu/cpu-diagram";
-import {
-  DASHBOARD_CPU_CALLOUTS,
-  type DemoLanguage,
-} from "@/lib/demo-data";
 import {
   uploadAndProcessDocument,
   validateUploadFile,
@@ -46,7 +41,7 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [language, setLanguage] = useState<DemoLanguage>("en");
+  const [language, setLanguage] = useState<"en" | "mr">("en");
   const [progress, setProgress] = useState<ProcessProgress | null>(null);
   const [processing, setProcessing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<{ code: string; message: string } | null>(null);
@@ -159,7 +154,7 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
 
   const handleUploadAndOpen = async () => {
     if (!selectedFile) {
-      router.push("/explorer");
+      fileInputRef.current?.click();
       return;
     }
 
@@ -192,21 +187,16 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <PageHeader
         title={`Welcome back, ${firstName}`}
-        badge="Semester 4 · Computer Engineering"
-        subtitle="Continue your visual study in CPU Architecture, ALU Operations, and Memory Hierarchy."
-        actions={
-          <Badge variant="warning" className="rounded-full px-3">
-            Demo data
-          </Badge>
-        }
+        badge="Computer Engineering"
+        subtitle="Upload your lecture notes, diagrams, and textbook pages to learn in your preferred language."
       />
 
       {/* Flagship dark hero card */}
       <section className="rounded-card border border-navy-border bg-sidebar p-6 text-on-sidebar lg:p-8">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] lg:items-center">
           <div className="flex flex-col gap-4">
             <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-sidebar-muted">
-              Flagship Diagram Analyzer
+              Visual Study Upload
             </p>
             <h2 className="font-heading text-3xl font-semibold leading-tight tracking-tight text-white sm:text-[34px]">
               See the Diagram.
@@ -214,8 +204,8 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
               Understand the Concept.
             </h2>
             <p className="max-w-md text-sm leading-relaxed text-sidebar-muted">
-              Upload a PDF, JPG, or PNG diagram to extract pages and text, or
-              explore the built-in Computer Engineering CPU sample.
+              Upload a PDF, JPG, or PNG diagram to extract pages and text,
+              explore clickable diagrams, ask the AI Tutor, and take quizzes.
             </p>
 
             {/* Upload dropzone */}
@@ -350,7 +340,7 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
                 <span>
                   {selectedFile
                     ? "Upload & Open Studio"
-                    : "Explain My Diagram"}
+                    : "Select a File to Upload"}
                 </span>
               </Button>
               {errorMsg && selectedFile && !processing && (
@@ -363,11 +353,6 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
                   <span>Retry</span>
                 </Button>
               )}
-              {!selectedFile && (
-                <span className="text-xs text-sidebar-muted">
-                  Sample loaded: Basic CPU Architecture (Demo data)
-                </span>
-              )}
             </div>
 
             <p className="text-[11px] text-sidebar-muted">
@@ -375,51 +360,57 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
             </p>
           </div>
 
-          {/* Right centered CPU preview card */}
-          <div className="flex flex-col gap-4 rounded-card border border-navy-border bg-navy-surface/70 p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-heading text-sm font-semibold text-on-sidebar">
-                Basic CPU Architecture
-              </p>
-              <span className="rounded-badge border border-navy-border bg-sidebar px-2 py-0.5 font-mono text-[11px] text-sidebar-muted">
-                Demo data · 5 blocks
-              </span>
-            </div>
-
-            <div className="flex items-center justify-center rounded-control border border-navy-border/80 bg-sidebar/70 p-3">
-              <CpuDiagram />
-            </div>
-
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              {DASHBOARD_CPU_CALLOUTS.map((item) => (
-                <div
-                  key={item.step}
-                  className="flex items-start gap-2.5 rounded-control border border-navy-border bg-sidebar/60 p-3"
-                >
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary font-mono text-[11px] font-semibold text-white">
-                    {item.step}
-                  </span>
-                  <p className="text-xs leading-relaxed text-sidebar-muted">
-                    <strong className="font-semibold text-on-sidebar">
-                      {item.title}:
-                    </strong>{" "}
+          {/* Right: concise real workflow overview */}
+          <div className="flex flex-col gap-3 rounded-card border border-navy-border bg-navy-surface/70 p-5">
+            <p className="font-heading text-sm font-semibold text-on-sidebar">
+              How ArthAI Works
+            </p>
+            {[
+              {
+                step: "1",
+                title: "Upload your notes",
+                text: "Drop any PDF, JPG, or PNG (up to 15 MB). Pages and text are extracted and saved privately.",
+              },
+              {
+                step: "2",
+                title: "Explore & ask in your language",
+                text: "Analyze diagrams, simplify concepts in English, Marathi, Hindi, Gujarati, or Kannada, and ask the AI Tutor.",
+              },
+              {
+                step: "3",
+                title: "Quiz, listen & study offline",
+                text: "Test yourself with 5-question quizzes, listen to answers, and download bundles to /offline.",
+              },
+            ].map((item) => (
+              <div
+                key={item.step}
+                className="flex items-start gap-3 rounded-control border border-navy-border bg-sidebar/60 p-3.5"
+              >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary font-mono text-xs font-semibold text-white">
+                  {item.step}
+                </span>
+                <div>
+                  <p className="text-xs font-semibold text-on-sidebar">
+                    {item.title}
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-sidebar-muted">
                     {item.text}
                   </p>
                 </div>
-              ))}
-            </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* Explore Learning Tools (only working links) */}
+      {/* Explore Learning Workspaces */}
       <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-heading text-lg font-semibold text-ink">
             Explore Learning Workspaces
           </h2>
           <p className="text-xs text-ink-muted">
-            Computer Engineering CPU demo workspaces
+            Jump into your uploaded documents and saved diagrams
           </p>
         </div>
 
@@ -436,8 +427,8 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
                 Visual Studio
               </h3>
               <p className="text-sm leading-relaxed text-ink-muted">
-                Read a structured, diagram-first CPU Architecture lesson and
-                switch explanations between English and Marathi.
+                Browse your uploaded documents, inspect extracted pages, ask the
+                AI Tutor, and launch Diagram Explorer or Quizzes.
               </p>
             </div>
             <Link
@@ -461,8 +452,8 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
                 Interactive Diagram Explorer
               </h3>
               <p className="text-sm leading-relaxed text-ink-muted">
-                Click ALU, Control Unit, Registers, Memory, or I/O to highlight
-                connections and inspect inputs, outputs, and analogies.
+                Open your analyzed diagrams to click components, trace arrows,
+                step through narration, and ask AI about specific blocks.
               </p>
             </div>
             <Link

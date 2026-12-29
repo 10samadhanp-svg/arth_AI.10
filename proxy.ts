@@ -1,30 +1,44 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
-const PROTECTED_PATHS = [
+const STUDENT_PROTECTED_PATHS = [
   "/dashboard",
   "/studio",
   "/explorer",
   "/concept-bridge",
   "/tutor",
   "/library",
+  "/quiz",
 ];
 
-function isProtectedPath(pathname: string): boolean {
-  return PROTECTED_PATHS.some(
+const TEACHER_PROTECTED_PATHS = ["/teacher"];
+
+function matchesPrefix(pathname: string, prefixes: readonly string[]): boolean {
+  return prefixes.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`)
   );
 }
 
+function getLoginRedirectPath(pathname: string): string | null {
+  if (matchesPrefix(pathname, TEACHER_PROTECTED_PATHS)) {
+    return "/login/teacher";
+  }
+  if (matchesPrefix(pathname, STUDENT_PROTECTED_PATHS)) {
+    return "/login/student";
+  }
+  return null;
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const loginRedirect = getLoginRedirectPath(pathname);
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
   if (!url || !key) {
-    if (isProtectedPath(pathname)) {
+    if (loginRedirect) {
       const loginUrl = request.nextUrl.clone();
-      loginUrl.pathname = "/login/student";
+      loginUrl.pathname = loginRedirect;
       loginUrl.search = "";
       return NextResponse.redirect(loginUrl);
     }
@@ -54,9 +68,9 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user && isProtectedPath(pathname)) {
+  if (!user && loginRedirect) {
     const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = "/login/student";
+    loginUrl.pathname = loginRedirect;
     loginUrl.search = "";
     return NextResponse.redirect(loginUrl);
   }
@@ -72,5 +86,7 @@ export const config = {
     "/concept-bridge/:path*",
     "/tutor/:path*",
     "/library/:path*",
+    "/quiz/:path*",
+    "/teacher/:path*",
   ],
 };

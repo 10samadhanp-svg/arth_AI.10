@@ -78,7 +78,7 @@ export function StyleguideInteractiveDemos() {
         >
           <TextField
             label="Display name"
-            defaultValue="Aarav Kulkarni"
+            defaultValue="Student Name"
             helperText="Shown in the sidebar profile card."
           />
         </Modal>

@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight, Network } from "lucide-react";
 import { Badge, Card } from "@/components/ui";
-import { ExplorerView } from "@/components/features/explorer/explorer-view";
 import { createClient } from "@/lib/supabase/server";
 
 interface SavedDiagramRow {
@@ -32,47 +31,69 @@ async function SavedDiagramsSection() {
   const diagrams = (data ?? []) as SavedDiagramRow[];
 
   return (
-    <section className="mx-auto flex w-full max-w-6xl flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <h2 className="font-heading text-lg font-semibold text-ink">
-            Your Saved Diagrams
-          </h2>
-          <Badge variant="success">{diagrams.length} saved</Badge>
+    <section className="mx-auto flex w-full max-w-6xl flex-col gap-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2.5">
+            <h1 className="font-heading text-2xl font-semibold tracking-tight text-ink">
+              Diagram Explorer
+            </h1>
+            <Badge variant="primary">{diagrams.length} saved</Badge>
+          </div>
+          <p className="text-sm text-ink-muted">
+            Click any analyzed diagram from your uploaded documents to explore
+            components, arrows, and narration.
+          </p>
         </div>
         <Link
-          href="/library"
-          className="text-xs font-medium text-primary hover:text-primary-hover hover:underline"
+          href="/studio"
+          className="inline-flex h-10 items-center rounded-control border border-border-subtle bg-card px-4 text-sm font-medium text-ink hover:bg-surface-muted"
         >
-          Open My Library
+          Open Visual Studio
         </Link>
       </div>
 
       {diagrams.length === 0 ? (
-        <Card className="flex flex-col items-center gap-2 py-8 text-center">
-          <Network className="h-6 w-6 text-ink-muted" aria-hidden="true" />
-          <p className="text-sm font-medium text-ink">No saved diagrams yet</p>
-          <p className="max-w-md text-xs text-ink-muted">
+        <Card className="flex flex-col items-center gap-3 py-14 text-center">
+          <Network className="h-8 w-8 text-ink-muted" aria-hidden="true" />
+          <h2 className="font-heading text-lg font-semibold text-ink">
+            No analyzed diagrams yet
+          </h2>
+          <p className="max-w-md text-sm text-ink-muted">
             Open an uploaded document in Visual Studio and click Explore diagram
-            to analyze a page and save it here.
+            on any page to analyze and save it here.
           </p>
+          <div className="mt-1 flex flex-wrap gap-2">
+            <Link
+              href="/studio"
+              className="inline-flex h-10 items-center rounded-control bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover"
+            >
+              Go to Visual Studio
+            </Link>
+            <Link
+              href="/dashboard"
+              className="inline-flex h-10 items-center rounded-control border border-border-subtle bg-card px-4 text-sm font-medium text-ink hover:bg-surface-muted"
+            >
+              Upload a document
+            </Link>
+          </div>
         </Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-3">
           {diagrams.map((diagram) => (
-            <Card key={diagram.id} className="flex flex-col gap-3 p-4">
+            <Card key={diagram.id} className="flex flex-col gap-3 p-5">
               <div className="flex items-center justify-between gap-2">
                 <Badge variant="primary">Page {diagram.page_number}</Badge>
                 {diagram.model && (
                   <Badge variant="neutral">{diagram.model}</Badge>
                 )}
               </div>
-              <h3 className="font-heading text-sm font-semibold text-ink">
+              <h2 className="font-heading text-base font-semibold text-ink">
                 {diagram.title}
-              </h3>
+              </h2>
               <Link
                 href={`/explorer/${diagram.id}`}
-                className="mt-auto inline-flex items-center gap-1 text-xs font-medium text-primary hover:text-primary-hover hover:underline"
+                className="mt-auto inline-flex items-center gap-1.5 border-t border-border-subtle pt-3 text-xs font-medium text-primary hover:text-primary-hover hover:underline"
               >
                 <span>Open Diagram Explorer</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -87,18 +108,19 @@ async function SavedDiagramsSection() {
 
 export default function ExplorerPage() {
   return (
-    <div className="flex flex-col gap-8">
-      <Suspense
-        fallback={
-          <div className="mx-auto h-32 w-full max-w-6xl animate-pulse rounded-card border border-border-subtle bg-card" />
-        }
-      >
-        <SavedDiagramsSection />
-      </Suspense>
-
-      <div className="border-t border-border-subtle pt-6">
-        <ExplorerView />
-      </div>
-    </div>
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-6xl animate-pulse space-y-4">
+          <div className="h-20 rounded-card border border-border-subtle bg-card" />
+          <div className="grid gap-4 md:grid-cols-3">
+            <div className="h-36 rounded-card border border-border-subtle bg-card" />
+            <div className="h-36 rounded-card border border-border-subtle bg-card" />
+            <div className="h-36 rounded-card border border-border-subtle bg-card" />
+          </div>
+        </div>
+      }
+    >
+      <SavedDiagramsSection />
+    </Suspense>
   );
 }

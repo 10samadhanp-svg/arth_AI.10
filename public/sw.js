@@ -1,4 +1,4 @@
-const CACHE_VERSION = "arthai-offline-v1";
+const CACHE_VERSION = "arthai-offline-v2";
 const PRECACHE_URLS = ["/offline"];
 
 function shouldNeverCache(url) {
