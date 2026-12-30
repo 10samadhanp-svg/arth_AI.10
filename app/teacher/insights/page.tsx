@@ -5,6 +5,7 @@ import { Clock, ShieldAlert } from "lucide-react";
 import { Badge, Card } from "@/components/ui";
 import { LogoutButton } from "@/components/features/auth/logout-button";
 import { InsightsView } from "@/components/features/teacher/insights-view";
+import { TeacherTour } from "@/components/tour/teacher-tour";
 import { createClient } from "@/lib/supabase/server";
 
 async function TeacherInsightsLoader() {
@@ -77,8 +78,13 @@ async function TeacherInsightsLoader() {
     );
   }
 
-  // Case 3: Approved teacher -> show insights
-  return <InsightsView />;
+  // Case 3: Approved teacher -> show insights + teacher-specific guided tour
+  return (
+    <>
+      <InsightsView />
+      <TeacherTour />
+    </>
+  );
 }
 
 export default function TeacherInsightsPage() {

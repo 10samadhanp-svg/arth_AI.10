@@ -5,7 +5,10 @@ import {
   computeConceptMapLayout,
   conceptMapSchema,
   getNodeExplanation,
+  getNodesNeedingDetails,
+  hasRichTermDetail,
   normalizeMapLayout,
+  resolveTermDetail,
   sanitizeConceptMap,
   splitPagesIntoSections,
 } from "../lib/concept/map-layout.ts";
@@ -14,13 +17,13 @@ function makeNode(id, extra = {}) {
   return {
     id,
     label: `Node ${id}`,
-    explanation: `Detailed explanation for ${id}.`,
+    shortMeaning: `Short meaning for ${id}.`,
     sourceRef: "Page 1",
     ...extra,
   };
 }
 
-// 1. Deduplicates IDs & drops invalid/self-loop links
+// 1. Deduplicates IDs & drops invalid/self-loop links on fast map outline
 const raw = {
   title: "CPU Process",
   layout: "flow",
@@ -38,7 +41,35 @@ assert.equal(clean.nodes.length, 3);
 assert.equal(clean.links.length, 2);
 assert.equal(conceptMapSchema.safeParse(clean).success, true);
 
-// 2. All 5 core layouts place nodes at distinct in-bounds coordinates
+// 2. Detects nodes needing rich details vs already-rich batched termDetails
+assert.equal(getNodesNeedingDetails(clean).length, 3);
+assert.equal(hasRichTermDetail(clean, clean.nodes[0]), false);
+
+const withRich = {
+  ...clean,
+  termDetails: {
+    fetch: {
+      meaning:
+        "Fetch reads the next instruction from memory into the CPU register so it can be decoded and executed safely.",
+      whatMediaSays: "The PDF explains on Page 1 that PC holds the address.",
+      howItWorks: "The CPU puts the PC address on the bus and reads the opcode.",
+      example: "Like pulling the next recipe card from a stack.",
+      exampleIsExtra: true,
+      extraExplanation: "Modern CPUs prefetch multiple instructions ahead.",
+      takeaway: "Every instruction cycle begins with fetch.",
+      sourceRef: "Page 1",
+    },
+  },
+};
+assert.equal(conceptMapSchema.safeParse(withRich).success, true);
+assert.equal(hasRichTermDetail(withRich, withRich.nodes[0]), true);
+assert.equal(getNodesNeedingDetails(withRich).length, 2);
+assert.equal(
+  resolveTermDetail(withRich, withRich.nodes[0]).detail.exampleIsExtra,
+  true
+);
+
+// 3. All 5 core layouts place nodes at distinct in-bounds coordinates
 for (const layoutType of CONCEPT_MAP_LAYOUTS) {
   const sample = sanitizeConceptMap({
     ...raw,
@@ -60,19 +91,17 @@ for (const layoutType of CONCEPT_MAP_LAYOUTS) {
   }
 }
 
-// 3. Legacy layout normalization & old v1/v2 explanation compatibility
+// 4. Legacy layout normalization & old v1/v2 explanation compatibility
 assert.equal(normalizeMapLayout("cycle"), "network");
 assert.equal(normalizeMapLayout("cause_effect"), "flow");
-const legacyCycle = conceptMapSchema.safeParse({
+const legacyMap = conceptMapSchema.safeParse({
   ...clean,
   layout: "cycle",
   nodes: [
     {
       id: "old",
       label: "Old Node",
-      simpleExplanation: "Legacy simple meaning.",
-      howItWorks: "Legacy mechanism.",
-      keyTakeaway: "Legacy takeaway.",
+      simpleExplanation: "Legacy one-line meaning.",
       sourceRef: "Page 2",
     },
     { id: "old2", label: "Old Node 2", sourceRef: "Page 3" },
@@ -80,23 +109,25 @@ const legacyCycle = conceptMapSchema.safeParse({
   links: [{ from: "old", to: "old2", label: "links to" }],
   nodeDetails: {
     old2: {
-      simpleExplanation: "Lazy-saved v2 explanation.",
+      simpleExplanation:
+        "Legacy v2 explanation with enough text to be considered detailed and complete for the student reading it.",
+      howItWorks: "It connects through the bus.",
       sourceRef: "Page 3",
     },
   },
 });
-assert.equal(legacyCycle.success, true);
-assert.equal(legacyCycle.data.layout, "network");
+assert.equal(legacyMap.success, true);
+assert.equal(legacyMap.data.layout, "network");
+// Old one-line node MUST be flagged for one-time rich upgrade
+assert.equal(hasRichTermDetail(legacyMap.data, legacyMap.data.nodes[0]), false);
+// Already-rich legacy v2 node MUST NOT be re-generated unnecessarily
+assert.equal(hasRichTermDetail(legacyMap.data, legacyMap.data.nodes[1]), true);
 assert.match(
-  getNodeExplanation(legacyCycle.data, legacyCycle.data.nodes[0]).text,
-  /Legacy simple meaning/
-);
-assert.equal(
-  getNodeExplanation(legacyCycle.data, legacyCycle.data.nodes[1]).text,
-  "Lazy-saved v2 explanation."
+  getNodeExplanation(legacyMap.data, legacyMap.data.nodes[0]).text,
+  /Legacy one-line meaning/
 );
 
-// 4. Section-by-section chunking for long content
+// 5. Section-by-section chunking for long content
 const pages = Array.from({ length: 8 }, (_, idx) => ({
   pageNumber: idx + 1,
   text: "A".repeat(1000),
@@ -107,7 +138,7 @@ assert.equal(split.sections.length, 3);
 assert.equal(split.truncated, true);
 assert.equal(split.sections[0].label, "Pages 1–2");
 
-// 5. Box-edge clipping hits rectangle boundary
+// 6. Box-edge clipping hits rectangle boundary
 const rightEdge = clipLineToBoxEdge(100, 100, 300, 100, 84, 33);
 assert.equal(rightEdge.x, 184);
 assert.equal(rightEdge.y, 100);

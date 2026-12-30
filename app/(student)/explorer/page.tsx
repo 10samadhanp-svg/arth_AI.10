@@ -1,5 +1,10 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { cookies } from "next/headers";
+
+export const metadata: Metadata = {
+  title: "Spatial Diagram Explorer — ArthAI",
+};
 import Link from "next/link";
 import { ArrowRight, Network } from "lucide-react";
 import { Badge, Card } from "@/components/ui";
@@ -116,7 +121,7 @@ async function SavedDiagramsSection() {
                     href={`/explorer/${diagram.id}`}
                     className="mt-auto inline-flex items-center gap-1.5 border-t border-border-subtle pt-3 text-xs font-medium text-primary hover:text-primary-hover hover:underline"
                   >
-                    <span>Open Diagram Explorer</span>
+                    <span>Open Spatial Diagram Explorer</span>
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
                 </Card>

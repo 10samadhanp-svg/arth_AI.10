@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout";
 import { LogoutButton } from "@/components/features/auth/logout-button";
 import { I18nProvider } from "@/components/i18n/i18n-provider";
+import { TourProvider } from "@/components/tour/tour-provider";
 import { UI_LANG_COOKIE, normalizeUiLanguage } from "@/lib/i18n";
 import { getCurrentStudentProfile } from "@/lib/supabase/profile";
 import { connection } from "next/server";
@@ -23,16 +24,18 @@ async function StudentShell({ children }: { children: ReactNode }) {
 
   return (
     <I18nProvider initialLanguage={uiLanguage}>
-      <AppShell
-        user={{
-          name: profile.fullName,
-          subtitle: profile.subtitle,
-          initials: profile.initials,
-        }}
-        logoutSlot={<LogoutButton />}
-      >
-        {children}
-      </AppShell>
+      <TourProvider>
+        <AppShell
+          user={{
+            name: profile.fullName,
+            subtitle: profile.subtitle,
+            initials: profile.initials,
+          }}
+          logoutSlot={<LogoutButton />}
+        >
+          {children}
+        </AppShell>
+      </TourProvider>
     </I18nProvider>
   );
 }

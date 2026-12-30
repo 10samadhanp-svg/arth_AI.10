@@ -75,7 +75,7 @@ export function DiagramUpgradeCard({
                 className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Diagram Explorer</span>
+                <span>Spatial Diagram Explorer</span>
               </Link>
               <Badge variant="warning">Upgrade available</Badge>
             </div>

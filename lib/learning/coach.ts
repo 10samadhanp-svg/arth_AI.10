@@ -57,7 +57,7 @@ export function pickNextCoachAction(
   if (input.ownedDiagramId) {
     return {
       kind: "open_diagram",
-      label: "Open Diagram Explorer",
+      label: "Open Spatial Diagram Explorer",
       href: `/explorer/${encodeURIComponent(input.ownedDiagramId)}`,
     };
   }

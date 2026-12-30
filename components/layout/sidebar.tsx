@@ -41,7 +41,7 @@ export const defaultWorkspaceNavItems: SidebarNavItem[] = [
   { label: "Home / Dashboard", href: "/dashboard", icon: "dashboard" },
   { label: "AI Tutor", href: "/tutor", icon: "tutor" },
   { label: "Visual Studio", href: "/studio", icon: "studio" },
-  { label: "Diagram Explorer", href: "/explorer", icon: "explorer" },
+  { label: "Spatial Diagram Explorer", href: "/explorer", icon: "explorer" },
   { label: "Concept Bridge", href: "/concept-bridge", icon: "bridge" },
 ];
 
@@ -156,6 +156,7 @@ export function Sidebar({
                 <Link
                   href={item.href}
                   onClick={onNavigate}
+                  title={displayLabel}
                   aria-current={active ? "page" : undefined}
                   className={`flex items-center gap-2.5 rounded-control border px-2.5 py-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                     active
@@ -171,7 +172,7 @@ export function Sidebar({
                   >
                     <Icon className="h-4 w-4" />
                   </span>
-                  <span className="truncate">{displayLabel}</span>
+                  <span className="leading-snug">{displayLabel}</span>
                 </Link>
               </li>
             );

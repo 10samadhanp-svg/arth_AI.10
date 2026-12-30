@@ -22,6 +22,7 @@ import { timestampToSeconds } from "@/lib/video/youtube";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { Badge, Button, Card, Modal } from "@/components/ui";
 import { AudioPlayer } from "@/components/learning/audio-player";
+import { LearningLogCalendar } from "./learning-log-calendar";
 import {
   getBundleSummary,
   type BundleItemType,
@@ -606,13 +607,21 @@ export function LibraryView() {
           <h2 className="font-heading text-base font-semibold text-ink">
             {t("library.savedItems")} ({filteredBundles.length})
           </h2>
-          <Link
-            href="/offline"
-            className="inline-flex h-8 items-center gap-1.5 rounded-control border border-border-subtle bg-card px-3 text-xs font-medium text-ink hover:border-border-strong hover:bg-surface-muted"
-          >
-            <WifiOff className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
-            <span>{t("library.offlineSpace")}</span>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href="#learning-log"
+              className="inline-flex h-8 items-center gap-1.5 rounded-control border border-border-subtle bg-card px-3 text-xs font-medium text-ink hover:border-border-strong hover:bg-surface-muted"
+            >
+              <span>Learning Log</span>
+            </a>
+            <Link
+              href="/offline"
+              className="inline-flex h-8 items-center gap-1.5 rounded-control border border-border-subtle bg-card px-3 text-xs font-medium text-ink hover:border-border-strong hover:bg-surface-muted"
+            >
+              <WifiOff className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+              <span>{t("library.offlineSpace")}</span>
+            </Link>
+          </div>
         </div>
 
         {/* Category tabs */}
@@ -1168,6 +1177,9 @@ export function LibraryView() {
           </div>
         )}
       </Modal>
+
+      {/* Learning Log Calendar (monthly IST view) */}
+      <LearningLogCalendar />
 
       {/* Delete Saved Bundle Confirmation Modal */}
       <Modal

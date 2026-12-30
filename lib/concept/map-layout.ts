@@ -14,7 +14,13 @@ export type ConceptMapLayout = (typeof CONCEPT_MAP_LAYOUTS)[number];
  * 5 core layouts so old saved maps always open cleanly.
  */
 export function normalizeMapLayout(value: unknown): ConceptMapLayout {
-  if (value === "flow" || value === "tree" || value === "comparison" || value === "timeline" || value === "network") {
+  if (
+    value === "flow" ||
+    value === "tree" ||
+    value === "comparison" ||
+    value === "timeline" ||
+    value === "network"
+  ) {
     return value;
   }
   if (value === "cause_effect") return "flow";
@@ -22,28 +28,45 @@ export function normalizeMapLayout(value: unknown): ConceptMapLayout {
   return "network";
 }
 
-export const conceptMapNodeDetailsSchema = z.object({
-  simpleExplanation: z.string().min(1).max(1200),
-  howItWorks: z.string().max(900).optional(),
-  everydayExample: z.string().max(600).optional(),
-  extraBackground: z.string().max(500).nullable().optional(),
-  whyItMatters: z.string().max(400).optional(),
-  keyTakeaway: z.string().max(400).optional(),
-  sourceRef: z.string().min(1).max(160),
+/**
+ * Rich, structured detail payload for a single term inside a Concept Bridge map.
+ * Generous limits ensure explanations are never cut short.
+ */
+export const conceptTermDetailSchema = z.object({
+  meaning: z.string().min(1).max(1600),
+  whatMediaSays: z.string().max(1600).nullable().optional(),
+  howItWorks: z.string().max(1600).nullable().optional(),
+  example: z.string().max(1200).nullable().optional(),
+  exampleIsExtra: z.boolean().optional().default(true),
+  extraExplanation: z.string().max(1200).nullable().optional(),
+  takeaway: z.string().max(600).nullable().optional(),
+  sourceRef: z.string().min(1).max(200),
 });
 
-export type ConceptMapNodeDetails = z.infer<typeof conceptMapNodeDetailsSchema>;
+export type ConceptTermDetail = z.infer<typeof conceptTermDetailSchema>;
+
+/** Legacy v2 lazy node-detail shape kept for reading older saved maps cleanly. */
+export const legacyNodeDetailsSchema = z.object({
+  simpleExplanation: z.string().min(1).max(1600),
+  howItWorks: z.string().max(1200).nullable().optional(),
+  everydayExample: z.string().max(1000).nullable().optional(),
+  extraBackground: z.string().max(1000).nullable().optional(),
+  whyItMatters: z.string().max(800).nullable().optional(),
+  keyTakeaway: z.string().max(600).nullable().optional(),
+  sourceRef: z.string().min(1).max(200),
+});
 
 export const conceptMapNodeSchema = z.object({
   id: z.string().min(1).max(60),
   label: z.string().min(1).max(80),
-  explanation: z.string().min(1).max(1600).optional(),
-  simpleExplanation: z.string().min(1).max(1200).optional(),
-  howItWorks: z.string().max(900).optional(),
-  everydayExample: z.string().max(600).optional(),
-  whyItMatters: z.string().max(400).optional(),
-  keyTakeaway: z.string().max(400).optional(),
-  sourceRef: z.string().min(1).max(160),
+  shortMeaning: z.string().max(500).optional(),
+  explanation: z.string().max(2400).optional(),
+  simpleExplanation: z.string().max(1600).optional(),
+  howItWorks: z.string().max(1200).optional(),
+  everydayExample: z.string().max(1000).optional(),
+  whyItMatters: z.string().max(800).optional(),
+  keyTakeaway: z.string().max(600).optional(),
+  sourceRef: z.string().min(1).max(200),
   group: z.string().max(40).optional(),
   level: z.number().int().min(0).max(5).optional(),
 });
@@ -73,47 +96,120 @@ export const conceptMapSchema = z.object({
   nodes: z.array(conceptMapNodeSchema).min(2).max(14),
   links: z.array(conceptMapLinkSchema).max(28),
   sourceUrl: z.string().nullable().optional(),
-  nodeDetails: z.record(z.string(), conceptMapNodeDetailsSchema).optional(),
+  termDetails: z.record(z.string(), conceptTermDetailSchema).optional(),
+  nodeDetails: z.record(z.string(), legacyNodeDetailsSchema).optional(),
   analysisMeta: analysisMetaSchema.optional(),
 });
 
 export type ConceptMapData = z.infer<typeof conceptMapSchema>;
 
 /**
- * Resolves a simple, detailed explanation string for a node across v3 maps,
- * older v1 inline maps, and older v2 lazy `nodeDetails` maps.
+ * Returns true if a node already has rich multi-part details saved
+ * (so we never re-generate full details or upgrade an already-rich map).
+ */
+export function hasRichTermDetail(
+  map: ConceptMapData,
+  node: ConceptMapNode
+): boolean {
+  const rich = map.termDetails?.[node.id];
+  if (rich && rich.meaning.trim().length >= 40) {
+    return Boolean(
+      rich.whatMediaSays?.trim() ||
+        rich.howItWorks?.trim() ||
+        rich.example?.trim() ||
+        rich.takeaway?.trim() ||
+        rich.meaning.trim().length >= 140
+    );
+  }
+  const legacy = map.nodeDetails?.[node.id];
+  if (legacy && legacy.simpleExplanation.trim().length >= 80) {
+    return Boolean(legacy.howItWorks?.trim() || legacy.everydayExample?.trim());
+  }
+  return false;
+}
+
+/**
+ * Lists node IDs that are missing rich details or only have legacy one-line text.
+ */
+export function getNodesNeedingDetails(map: ConceptMapData): ConceptMapNode[] {
+  return map.nodes.filter((node) => !hasRichTermDetail(map, node));
+}
+
+/**
+ * Resolves the best available detail object for a term across:
+ * 1. New batched `termDetails[node.id]`
+ * 2. Legacy v2 `nodeDetails[node.id]`
+ * 3. Legacy v1 inline node fields / v4 `shortMeaning`
+ */
+export function resolveTermDetail(
+  map: ConceptMapData,
+  node: ConceptMapNode
+): { detail: ConceptTermDetail; isRich: boolean } {
+  const rich = map.termDetails?.[node.id];
+  if (rich) {
+    return { detail: rich, isRich: hasRichTermDetail(map, node) };
+  }
+
+  const legacy = map.nodeDetails?.[node.id];
+  if (legacy) {
+    return {
+      detail: {
+        meaning: legacy.simpleExplanation,
+        whatMediaSays: null,
+        howItWorks: legacy.howItWorks ?? null,
+        example: legacy.everydayExample ?? null,
+        exampleIsExtra: true,
+        extraExplanation: legacy.extraBackground ?? legacy.whyItMatters ?? null,
+        takeaway: legacy.keyTakeaway ?? null,
+        sourceRef: legacy.sourceRef || node.sourceRef,
+      },
+      isRich: hasRichTermDetail(map, node),
+    };
+  }
+
+  const fallbackText =
+    node.explanation?.trim() ||
+    node.simpleExplanation?.trim() ||
+    node.shortMeaning?.trim() ||
+    "";
+
+  return {
+    detail: {
+      meaning: fallbackText || "Preparing explanation…",
+      whatMediaSays: null,
+      howItWorks: node.howItWorks ?? null,
+      example: node.everydayExample ?? null,
+      exampleIsExtra: true,
+      extraExplanation: node.whyItMatters ?? null,
+      takeaway: node.keyTakeaway ?? null,
+      sourceRef: node.sourceRef,
+    },
+    isRich: false,
+  };
+}
+
+/**
+ * Kept for backwards compatibility with earlier imports/tests.
  */
 export function getNodeExplanation(
   map: ConceptMapData,
   node: ConceptMapNode
 ): { text: string; keyTakeaway?: string; sourceRef: string } {
-  const lazy = map.nodeDetails?.[node.id];
-  const sourceRef = lazy?.sourceRef ?? node.sourceRef;
-
-  if (node.explanation && node.explanation.trim()) {
-    return {
-      text: node.explanation.trim(),
-      keyTakeaway: node.keyTakeaway?.trim() || undefined,
-      sourceRef,
-    };
-  }
-
+  const { detail } = resolveTermDetail(map, node);
   const parts = [
-    lazy?.simpleExplanation ?? node.simpleExplanation,
-    lazy?.howItWorks ?? node.howItWorks,
-    lazy?.everydayExample ?? node.everydayExample,
-    lazy?.whyItMatters ?? node.whyItMatters,
+    detail.meaning,
+    detail.whatMediaSays,
+    detail.howItWorks,
+    detail.example,
+    detail.extraExplanation,
   ]
     .map((p) => p?.trim())
     .filter((p): p is string => Boolean(p));
 
   return {
-    text:
-      parts.length > 0
-        ? parts.join("\n\n")
-        : "No detailed explanation was saved for this concept.",
-    keyTakeaway: (lazy?.keyTakeaway ?? node.keyTakeaway)?.trim() || undefined,
-    sourceRef,
+    text: parts.join("\n\n") || "No detailed explanation was saved for this concept.",
+    keyTakeaway: detail.takeaway?.trim() || undefined,
+    sourceRef: detail.sourceRef,
   };
 }
 
@@ -170,7 +266,6 @@ export function splitPagesIntoSections(
     }
     endPage = page.pageNumber;
 
-    // If a single page itself exceeds maxSectionChars, slice safely so nothing crashes
     const boundedPiece =
       piece.length > maxSectionChars ? piece.slice(0, maxSectionChars) : piece;
     currentChunks.push(boundedPiece);
@@ -248,7 +343,7 @@ export function sanitizeConceptMap(
       ...node,
       id: cleanId,
       label: node.label.trim().slice(0, 80),
-      sourceRef: (node.sourceRef?.trim() || fallbackSourceRef).slice(0, 160),
+      sourceRef: (node.sourceRef?.trim() || fallbackSourceRef).slice(0, 200),
     });
   }
 

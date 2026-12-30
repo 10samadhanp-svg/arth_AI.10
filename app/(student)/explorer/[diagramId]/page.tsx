@@ -1,4 +1,9 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
+
+export const metadata: Metadata = {
+  title: "Spatial Diagram Explorer — ArthAI",
+};
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { z } from "zod";

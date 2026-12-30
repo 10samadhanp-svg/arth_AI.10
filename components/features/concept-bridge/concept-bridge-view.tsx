@@ -27,6 +27,7 @@ interface TermItem {
 
 interface ExplanationViewData {
   explanationId: string | null;
+  documentId: string;
   concept: string;
   language: SupportedLanguage;
   original: string | null;
@@ -54,18 +55,6 @@ const LANGUAGE_SELECT_OPTIONS = SUPPORTED_LANGUAGES.map((code) => {
   };
 });
 
-function getTermPositions(count: number): Array<{ x: number; y: number }> {
-  if (count <= 0) return [];
-  const totalHeight = 250;
-  const startY = 34;
-  if (count === 1) return [{ x: 420, y: 137 }];
-  const step = totalHeight / (count - 1);
-  return Array.from({ length: count }, (_, idx) => ({
-    x: 420,
-    y: Math.round(startY + idx * step - 20),
-  }));
-}
-
 export interface ConceptBridgeViewProps {
   initialConcept?: string;
   initialDocumentId?: string;
@@ -82,6 +71,10 @@ export function ConceptBridgeView({
   const [language, setLanguage] = useState<SupportedLanguage>("mr");
   const [active, setActive] = useState<ExplanationViewData | null>(null);
   const [selectedTermIndex, setSelectedTermIndex] = useState(0);
+  const [docQuickTopics, setDocQuickTopics] = useState<{
+    documentId: string;
+    labels: string[];
+  }>({ documentId: "", labels: [] });
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string>("");
@@ -168,6 +161,7 @@ export function ConceptBridgeView({
       setActive({
         explanationId:
           typeof json.explanationId === "string" ? json.explanationId : null,
+        documentId: targetDocId,
         concept: trimmed,
         language: resolvedLang,
         original: json.original ?? null,
@@ -241,20 +235,19 @@ export function ConceptBridgeView({
 
   const langMeta = LANGUAGE_LABELS[active?.language ?? language];
   const selectedLangMeta = LANGUAGE_LABELS[language];
-  const termPositions = getTermPositions(active?.terms.length ?? 0);
-  const selectedTerm = active
-    ? (active.terms[selectedTermIndex] ?? active.terms[0])
-    : undefined;
 
   const documentOptions = [
     { value: "", label: t("bridge.noDocument") },
     ...docs.map((doc) => ({ value: doc.id, label: doc.title })),
   ];
 
-  const shortCenterLabel =
-    active && active.concept.length > 20
-      ? `${active.concept.slice(0, 18)}…`
-      : (active?.concept ?? "");
+  const quickTopics = documentId
+    ? docQuickTopics.documentId === documentId && docQuickTopics.labels.length > 0
+      ? docQuickTopics.labels.slice(0, 6)
+      : active && active.documentId === documentId && active.terms.length > 0
+        ? active.terms.map((item) => item.term).slice(0, 6)
+        : []
+    : PROMPT_SUGGESTIONS;
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
@@ -355,40 +348,35 @@ export function ConceptBridgeView({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-ink-muted">
-            {t("bridge.quickTopics")}
-          </span>
-          {PROMPT_SUGGESTIONS.map((label) => {
-            const isActive =
-              active?.concept.toLowerCase() === label.toLowerCase();
-            return (
-              <button
-                key={label}
-                type="button"
-                disabled={loading}
-                onClick={() => {
-                  setConceptInput(label);
-                }}
-                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors duration-150 cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                  isActive
-                    ? "border-primary bg-highlight text-on-highlight"
-                    : "border-border-subtle bg-surface-muted text-ink hover:border-border-strong"
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
+        {quickTopics.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-ink-muted">
+              {t("bridge.quickTopics")}
+            </span>
+            {quickTopics.map((label) => {
+              const isActive =
+                active?.concept.toLowerCase() === label.toLowerCase();
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => {
+                    setConceptInput(label);
+                  }}
+                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors duration-150 cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                    isActive
+                      ? "border-primary bg-highlight text-on-highlight"
+                      : "border-border-subtle bg-surface-muted text-ink hover:border-border-strong"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </Card>
-
-      {/* Improved interactive Concept Map (flow, hierarchy, comparison, timeline, network) */}
-      <InteractiveConceptMap
-        docs={docs}
-        initialDocumentId={documentId}
-        initialLanguage={language}
-      />
 
       {/* Main split or clean empty state */}
       {!active ? (
@@ -403,145 +391,23 @@ export function ConceptBridgeView({
         </Card>
       ) : (
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_390px] xl:items-start">
-        {/* Centered navy relationship map */}
-        <section
-          aria-label="Concept term map"
-          className="flex flex-col gap-4 rounded-card border border-navy-border bg-sidebar p-5 text-on-sidebar"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="font-heading text-sm font-semibold text-on-sidebar">
-                {t("bridge.termMap")}
-              </h2>
-              <p className="text-xs text-sidebar-muted">
-                {t("bridge.termMapHint")}
-              </p>
-            </div>
-            <Badge variant="navy">
-              {active.terms.length} {active.terms.length === 1 ? "term" : "terms"}
-            </Badge>
-          </div>
-
-          <div className="flex min-h-[340px] items-center justify-center rounded-control border border-navy-border/60 bg-navy-surface/35 p-4">
-            <svg
-              viewBox="0 0 610 318"
-              role="group"
-              aria-label={`Term map for ${active.concept}`}
-              className="h-auto w-full max-w-[610px] select-none"
-            >
-              {/* Connection lines */}
-              {active.terms.map((termObj, index) => {
-                const pos = termPositions[index];
-                if (!pos) return null;
-                const isSelected = index === selectedTermIndex;
-                return (
-                  <path
-                    key={`${termObj.term}-${index}`}
-                    d={`M 230 159 C 310 159, 320 ${pos.y + 20}, ${pos.x - 10} ${pos.y + 20}`}
-                    fill="none"
-                    stroke={isSelected ? "#60A5FA" : "#3B547E"}
-                    strokeWidth={isSelected ? 2.5 : 1.5}
-                    strokeLinecap="round"
-                  />
-                );
-              })}
-
-              {/* Center/left concept node */}
-              <rect
-                x="24"
-                y="112"
-                width="206"
-                height="94"
-                rx="12"
-                fill="#315FA8"
-                stroke="#93C5FD"
-                strokeWidth="2"
-              />
-              <text
-                x="127"
-                y="150"
-                textAnchor="middle"
-                fill="#FFFFFF"
-                fontSize="14"
-                fontWeight="600"
-                fontFamily="var(--font-heading)"
-              >
-                {shortCenterLabel}
-              </text>
-              <text
-                x="127"
-                y="174"
-                textAnchor="middle"
-                fill="#EAF0FA"
-                fontSize="11"
-                fontFamily="var(--font-mono)"
-              >
-                Explain in: {langMeta.name}
-              </text>
-
-              {/* Term nodes */}
-              {active.terms.map((termObj, index) => {
-                const pos = termPositions[index];
-                if (!pos) return null;
-                const isSelected = index === selectedTermIndex;
-                const displayTerm =
-                  termObj.term.length > 20
-                    ? `${termObj.term.slice(0, 18)}…`
-                    : termObj.term;
-                return (
-                  <g
-                    key={`${termObj.term}-${index}`}
-                    role="button"
-                    tabIndex={0}
-                    aria-pressed={isSelected}
-                    aria-label={termObj.term}
-                    onClick={() => setSelectedTermIndex(index)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        setSelectedTermIndex(index);
-                      }
-                    }}
-                    className="cursor-pointer outline-none"
-                  >
-                    <rect
-                      x={pos.x - 10}
-                      y={pos.y}
-                      width="180"
-                      height="40"
-                      rx="8"
-                      fill={isSelected ? "#1F3B68" : "#192945"}
-                      stroke={isSelected ? "#60A5FA" : "#2B3F63"}
-                      strokeWidth={isSelected ? 2 : 1.5}
-                    />
-                    <text
-                      x={pos.x + 80}
-                      y={pos.y + 25}
-                      textAnchor="middle"
-                      fill={isSelected ? "#FFFFFF" : "#CBD5E1"}
-                      fontSize="12"
-                      fontWeight="600"
-                      fontFamily="var(--font-mono)"
-                    >
-                      {displayTerm}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
-          </div>
-
-          {selectedTerm && (
-            <div className="rounded-control border border-navy-border bg-navy-surface/80 px-4 py-3">
-              <p className="font-mono text-xs font-semibold text-white">
-                {selectedTerm.term}
-              </p>
-              <p className="mt-0.5 text-xs text-sidebar-muted">
-                {selectedTerm.meaning}
-              </p>
-            </div>
-          )}
-        </section>
+        {/* Upgraded interactive term map (whole selected item, adaptive layout, zoom/reset) */}
+        <InteractiveConceptMap
+          concept={active.concept}
+          documentId={active.documentId}
+          language={active.language}
+          languageName={langMeta.name}
+          title={t("bridge.termMap")}
+          hint={t("bridge.termMapHint")}
+          fallbackTerms={active.terms}
+          selectedFallbackIndex={selectedTermIndex}
+          onSelectFallbackIndex={setSelectedTermIndex}
+          onMapTermsLoaded={(labels) => {
+            if (active.documentId) {
+              setDocQuickTopics({ documentId: active.documentId, labels });
+            }
+          }}
+        />
 
         {/* Right: exact 6 explanation cards */}
         <Card className="flex flex-col gap-3.5 p-5" aria-live="polite" aria-busy={loading}>

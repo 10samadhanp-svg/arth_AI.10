@@ -9,6 +9,7 @@ import {
   type StoredQuizQuestion,
 } from "@/lib/ai/quiz";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { recordLearningLogEvent } from "@/lib/learning/log-event";
 
 const uuidSchema = z.string().uuid();
 
@@ -62,7 +63,7 @@ export async function POST(request: Request, context: RouteContext) {
     const admin = createAdminClient();
     const { data: quiz, error: readError } = await admin
       .from("quizzes")
-      .select("id, user_id, questions, attempts, results")
+      .select("id, user_id, document_id, topic, questions, attempts, results")
       .eq("id", id)
       .eq("user_id", user.id)
       .maybeSingle();
@@ -107,6 +108,19 @@ export async function POST(request: Request, context: RouteContext) {
     if (updateError) {
       console.error("Failed to update quiz attempts and results:", updateError);
     }
+
+    // Best-effort log into `public.learning_log` (silently skips if migration 009 not applied)
+    await recordLearningLogEvent({
+      userId: user.id,
+      documentId: (quiz.document_id as string | null) ?? null,
+      eventType: "quiz",
+      topic: ((quiz.topic as string | null) ?? "General").trim() || "General",
+      source: "quiz",
+      sourceId: id,
+      score: result.score,
+      total: result.total,
+      occurredAtIso: attemptEntry.time,
+    });
 
     return NextResponse.json({
       score: result.score,

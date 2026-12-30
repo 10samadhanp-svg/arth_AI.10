@@ -2,8 +2,10 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, Settings as SettingsIcon } from "lucide-react";
+import { AlertCircle, CheckCircle2, HelpCircle, RotateCcw, Settings as SettingsIcon } from "lucide-react";
 import { useI18n } from "@/components/i18n/i18n-provider";
+import { useTour } from "@/components/tour/tour-provider";
+import { STUDENT_REPLAY_PAGES } from "@/lib/tour/steps";
 import { Badge, Button, Card, Select, TextField } from "@/components/ui";
 import {
   LANGUAGE_LABELS,
@@ -70,6 +72,8 @@ interface ProfilePayload {
 export function SettingsView() {
   const router = useRouter();
   const { uiLanguage: activeUiLang, setUiLanguage, t } = useI18n();
+  const { replayAll, replayTour } = useTour();
+  const [tourNotice, setTourNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [fullName, setFullName] = useState("");
@@ -341,6 +345,57 @@ export function SettingsView() {
             </Button>
           </div>
         </form>
+      </Card>
+
+      {/* Help and guide: replay welcome + sidebar or any single page tour */}
+      <Card id="help-and-guide" className="flex flex-col gap-4 p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-2">
+              <HelpCircle className="h-4 w-4 text-primary" aria-hidden="true" />
+              <h2 className="font-heading text-base font-semibold text-ink">
+                {t("tour.helpTitle")}
+              </h2>
+            </div>
+            <p className="text-xs text-ink-muted">{t("tour.helpDesc")}</p>
+          </div>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setTourNotice(t("tour.replayedMsg"));
+              void replayAll();
+            }}
+            className="h-9 px-3.5 text-xs"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t("tour.replayAll")}</span>
+          </Button>
+        </div>
+
+        {tourNotice && (
+          <p role="status" className="text-xs font-medium text-primary">
+            {tourNotice}
+          </p>
+        )}
+
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {STUDENT_REPLAY_PAGES.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => {
+                setTourNotice(t("tour.replayedMsg"));
+                void replayTour(item.key, item.href);
+              }}
+              className="flex items-center justify-between gap-2 rounded-control border border-border-subtle bg-surface px-3 py-2 text-left text-xs font-medium text-ink cursor-pointer transition-colors hover:border-primary hover:bg-highlight focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+            >
+              <span className="truncate">{t(item.labelKey)}</span>
+              <span className="shrink-0 text-[11px] font-semibold text-primary">
+                {t("tour.replayPage")}
+              </span>
+            </button>
+          ))}
+        </div>
       </Card>
     </div>
   );
