@@ -7,6 +7,7 @@ import { useI18n } from "@/components/i18n/i18n-provider";
 import { Badge, Button, Card, Select, TextField } from "@/components/ui";
 import { AudioPlayer } from "@/components/learning/audio-player";
 import { SaveBundleButton } from "@/components/learning/save-bundle-button";
+import { InteractiveConceptMap } from "./interactive-concept-map";
 import {
   LANGUAGE_LABELS,
   SUPPORTED_LANGUAGES,
@@ -381,6 +382,13 @@ export function ConceptBridgeView({
           })}
         </div>
       </Card>
+
+      {/* Improved interactive Concept Map (flow, hierarchy, comparison, timeline, network) */}
+      <InteractiveConceptMap
+        docs={docs}
+        initialDocumentId={documentId}
+        initialLanguage={language}
+      />
 
       {/* Main split or clean empty state */}
       {!active ? (

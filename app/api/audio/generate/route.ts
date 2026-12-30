@@ -24,15 +24,23 @@ const EXPLANATION_PARTS = [
 const explanationAudioSchema = z.object({
   explanationId: z.string().uuid("Invalid explanation ID."),
   part: z.enum(EXPLANATION_PARTS).default("localized"),
+  nodeId: z.string().trim().min(1).max(80).optional(),
 });
 
 const messageAudioSchema = z.object({
   messageId: z.string().uuid("Invalid message ID."),
 });
 
+const diagramComponentAudioSchema = z.object({
+  diagramId: z.string().uuid("Invalid diagram ID."),
+  componentId: z.string().trim().min(1).max(80),
+  language: z.enum(SUPPORTED_LANGUAGES).optional().default("en"),
+});
+
 const audioGenerateRequestSchema = z.union([
   explanationAudioSchema,
   messageAudioSchema,
+  diagramComponentAudioSchema,
 ]);
 
 const SIGNED_URL_TTL_SECONDS = 3600;
@@ -75,13 +83,60 @@ export async function POST(request: Request) {
         explanation.content && typeof explanation.content === "object"
           ? (explanation.content as Record<string, unknown>)
           : null;
-      const rawPart = content ? content[body.part] : null;
-      const text = typeof rawPart === "string" ? rawPart : "";
 
-      language =
-        body.part === "simpleEnglish" || body.part === "original"
-          ? "en"
-          : normalizeLanguage(explanation.language);
+      let text = "";
+      if (body.nodeId && Array.isArray(content?.nodes)) {
+        const node = (
+          content.nodes as Array<{
+            id?: string;
+            label?: string;
+            simpleExplanation?: string;
+            howItWorks?: string;
+            everydayExample?: string;
+            keyTakeaway?: string;
+          }>
+        ).find((n) => n.id === body.nodeId);
+        if (!node) {
+          throw new ApiError("NOT_FOUND", "Concept node not found.", false);
+        }
+        const savedMapDetails =
+          content.nodeDetails && typeof content.nodeDetails === "object"
+            ? (
+                content.nodeDetails as Record<
+                  string,
+                  {
+                    simpleExplanation?: string;
+                    howItWorks?: string;
+                    everydayExample?: string;
+                    extraBackground?: string | null;
+                    keyTakeaway?: string;
+                  }
+                >
+              )[body.nodeId]
+            : undefined;
+        const resolved = savedMapDetails ?? node;
+        text = [
+          node.label,
+          resolved.simpleExplanation,
+          resolved.howItWorks,
+          resolved.everydayExample ? `Example: ${resolved.everydayExample}` : "",
+          savedMapDetails?.extraBackground
+            ? `Extra explanation: ${savedMapDetails.extraBackground}`
+            : "",
+          resolved.keyTakeaway ? `Key point: ${resolved.keyTakeaway}` : "",
+        ]
+          .filter(Boolean)
+          .join(". ");
+        language = normalizeLanguage(explanation.language);
+      } else {
+        const rawPart = content ? content[body.part] : null;
+        text = typeof rawPart === "string" ? rawPart : "";
+        language =
+          body.part === "simpleEnglish" || body.part === "original"
+            ? "en"
+            : normalizeLanguage(explanation.language);
+      }
+
       speechText = sanitizeForSpeech(text, language);
       if (!speechText) {
         throw new ApiError(
@@ -96,11 +151,13 @@ export async function POST(request: Request) {
           ? explanation.document_id
           : null;
       folder = docId ? `${user.id}/${docId}/audio` : `${user.id}/audio`;
-      cacheKeyBase = `exp|${body.explanationId}|${body.part}`;
-      if (body.part === "localized") {
+      cacheKeyBase = body.nodeId
+        ? `exp|${body.explanationId}|node|${body.nodeId}`
+        : `exp|${body.explanationId}|${body.part}`;
+      if (!body.nodeId && body.part === "localized") {
         explanationToUpdate = { id: body.explanationId, part: body.part };
       }
-    } else {
+    } else if ("messageId" in body) {
       // Saved AI Tutor assistant message
       const { data: message, error: msgError } = await supabase
         .from("messages")
@@ -144,6 +201,59 @@ export async function POST(request: Request) {
 
       folder = `${user.id}/${conv.document_id}/audio`;
       cacheKeyBase = `msg|${body.messageId}`;
+    } else {
+      // Saved diagram component explanation (Mode 1 or Mode 2)
+      const { data: diagram, error: diagErr } = await supabase
+        .from("diagrams")
+        .select("id, document_id, analysis")
+        .eq("id", body.diagramId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (diagErr) {
+        console.error("Failed to load diagram for audio:", diagErr);
+        throw new ApiError("SERVER", "Could not load diagram.", true);
+      }
+      if (!diagram) {
+        throw new ApiError("NOT_FOUND", "Diagram not found.", false);
+      }
+
+      const rawAnalysis = diagram.analysis as {
+        components?: Array<{
+          id: string;
+          name: string;
+          explanation?: string;
+          sourceRef?: string;
+        }>;
+      } | null;
+
+      const comp = rawAnalysis?.components?.find(
+        (c) => c.id === body.componentId
+      );
+      if (!comp) {
+        throw new ApiError("NOT_FOUND", "Component not found.", false);
+      }
+
+      language = normalizeLanguage(body.language);
+      const rawText = [
+        comp.name,
+        comp.explanation ?? "",
+        comp.sourceRef ? `Source: ${comp.sourceRef}` : "",
+      ]
+        .filter(Boolean)
+        .join(". ");
+
+      speechText = sanitizeForSpeech(rawText, language);
+      if (!speechText) {
+        throw new ApiError(
+          "VALIDATION",
+          "This component has no readable text to speak.",
+          false
+        );
+      }
+
+      folder = `${user.id}/${diagram.document_id}/audio`;
+      cacheKeyBase = `diag|${body.diagramId}|${body.componentId}`;
     }
 
     const ttsModel = process.env.GEMINI_TTS_MODEL?.trim() ?? "";

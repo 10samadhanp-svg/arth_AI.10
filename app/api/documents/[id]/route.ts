@@ -18,18 +18,39 @@ export async function GET(_request: Request, context: RouteContext) {
       throw new ApiError("NOT_FOUND", "Document not found.", false);
     }
 
-    const { data: doc, error: docError } = await supabase
+    let doc: Record<string, unknown> | null = null;
+    const primary = await supabase
       .from("documents")
       .select(
-        "id, title, subject, file_path, file_type, status, error_message, page_count, created_at"
+        "id, title, subject, file_path, file_type, status, error_message, page_count, source_url, created_at"
       )
       .eq("id", id)
       .eq("user_id", user.id)
       .maybeSingle();
 
-    if (docError) {
-      console.error("Failed to load document:", docError);
+    if (
+      primary.error &&
+      (primary.error.code === "42703" || primary.error.code === "PGRST204") &&
+      (primary.error.message ?? "").toLowerCase().includes("source_url")
+    ) {
+      const fallback = await supabase
+        .from("documents")
+        .select(
+          "id, title, subject, file_path, file_type, status, error_message, page_count, created_at"
+        )
+        .eq("id", id)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (fallback.error) {
+        console.error("Failed to load document:", fallback.error);
+        throw new ApiError("SERVER", "Could not load document.", true);
+      }
+      doc = fallback.data as Record<string, unknown> | null;
+    } else if (primary.error) {
+      console.error("Failed to load document:", primary.error);
       throw new ApiError("SERVER", "Could not load document.", true);
+    } else {
+      doc = primary.data as Record<string, unknown> | null;
     }
 
     if (!doc) {
@@ -77,23 +98,42 @@ export async function GET(_request: Request, context: RouteContext) {
     );
 
     let originalFileUrl: string | null = null;
-    if (typeof doc.file_path === "string" && doc.file_path) {
+    const filePath = typeof doc.file_path === "string" ? doc.file_path : "";
+    const hasStoredFile =
+      filePath.length > 0 &&
+      !filePath.startsWith("http://") &&
+      !filePath.startsWith("https://");
+    if (hasStoredFile) {
       const { data: signedOriginal } = await supabase.storage
         .from("documents")
-        .createSignedUrl(doc.file_path, 600);
+        .createSignedUrl(filePath, 600);
       originalFileUrl = signedOriginal?.signedUrl ?? null;
     }
+
+    const firstPageText = pagesWithUrls[0]?.text ?? "";
+    const fallbackSourceMatch = /^Source:\s*(https?:\/\/\S+)/im.exec(firstPageText);
+    const sourceUrl =
+      (typeof doc.source_url === "string" && doc.source_url.trim()) ||
+      (fallbackSourceMatch ? fallbackSourceMatch[1] : null);
+
+    const filePathLower = filePath.toLowerCase();
+    const rawFileType = ((doc.file_type as string) ?? "pdf").toLowerCase();
+    let displayFileType = rawFileType;
+    if (filePathLower.endsWith("/youtube.link")) displayFileType = "youtube";
+    else if (filePathLower.endsWith("/web.link")) displayFileType = "web";
+    else if (filePathLower.endsWith("/pasted.text")) displayFileType = "text";
 
     return NextResponse.json({
       id: doc.id,
       title: doc.title,
       subject: doc.subject,
-      fileType: doc.file_type,
+      fileType: displayFileType,
       status: doc.status,
       errorMessage: doc.error_message,
       pageCount: doc.page_count,
       createdAt: doc.created_at,
       originalFileUrl,
+      sourceUrl,
       pages: pagesWithUrls,
     });
   } catch (error) {

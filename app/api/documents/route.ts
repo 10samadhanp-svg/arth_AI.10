@@ -22,11 +22,18 @@ export async function POST(request: Request) {
 
     const normalizedType = body.fileType.trim().toLowerCase();
     const fileType = normalizedType === "jpeg" ? "jpg" : normalizedType;
+    const isAllowed =
+      fileType === "pdf" ||
+      fileType === "jpg" ||
+      fileType === "png" ||
+      fileType === "mp4" ||
+      fileType === "webm" ||
+      fileType === "mov";
 
-    if (fileType !== "pdf" && fileType !== "jpg" && fileType !== "png") {
+    if (!isAllowed) {
       throw new ApiError(
         "UNSUPPORTED_TYPE",
-        "Only PDF, JPG, and PNG files are allowed.",
+        "Only PDF, JPG, PNG, MP4, WebM, and MOV files are allowed.",
         false
       );
     }
@@ -100,7 +107,7 @@ export async function GET() {
 
     const { data, error } = await supabase
       .from("documents")
-      .select("id, title, subject, status, page_count, created_at")
+      .select("id, title, subject, file_type, file_path, status, page_count, created_at")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false });
 
@@ -109,14 +116,44 @@ export async function GET() {
       throw new ApiError("SERVER", "Could not load your documents.", true);
     }
 
-    const documents = (data ?? []).map((row) => ({
-      id: row.id as string,
-      title: row.title as string,
-      subject: row.subject as string,
-      status: row.status as string,
-      pageCount: row.page_count as number,
-      createdAt: row.created_at as string,
-    }));
+    // Check which documents actually have at least one saved page image (`image_path`).
+    // This prevents YouTube/web/text docs (even if `file_type` fell back to "pdf")
+    // from calling `/api/diagram/analyze` and hitting 404.
+    const docIdsWithImages = new Set<string>();
+    const { data: imgPages } = await supabase
+      .from("document_pages")
+      .select("document_id, image_path")
+      .eq("user_id", user.id)
+      .not("image_path", "is", null)
+      .limit(500);
+
+    for (const row of imgPages ?? []) {
+      if (typeof row.document_id === "string" && typeof row.image_path === "string" && row.image_path) {
+        docIdsWithImages.add(row.document_id);
+      }
+    }
+
+    const documents = (data ?? []).map((row) => {
+      const id = row.id as string;
+      const rawType = ((row.file_type as string) ?? "pdf").toLowerCase();
+      const filePath = ((row.file_path as string) ?? "").toLowerCase();
+
+      let displayType = rawType;
+      if (filePath.endsWith("/youtube.link")) displayType = "youtube";
+      else if (filePath.endsWith("/web.link")) displayType = "web";
+      else if (filePath.endsWith("/pasted.text")) displayType = "text";
+
+      return {
+        id,
+        title: row.title as string,
+        subject: row.subject as string,
+        fileType: displayType,
+        hasImages: docIdsWithImages.has(id),
+        status: row.status as string,
+        pageCount: row.page_count as number,
+        createdAt: row.created_at as string,
+      };
+    });
 
     return NextResponse.json({ documents });
   } catch (error) {

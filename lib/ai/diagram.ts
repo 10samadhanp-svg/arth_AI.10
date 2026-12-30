@@ -36,6 +36,7 @@ export interface DiagramComponent {
   bbox: NormalizedBbox;
   explanation: string;
   confidence: ConfidenceLevel;
+  sourceRef?: string;
 }
 
 export interface DiagramConnection {
@@ -47,6 +48,7 @@ export interface DiagramConnection {
   path?: NormalizedPoint[];
   style?: ConnectionStyle;
   heads?: ConnectionHeads;
+  uncertain?: boolean;
 }
 
 export interface DiagramNarrationStep {
@@ -57,6 +59,8 @@ export interface DiagramNarrationStep {
 
 export interface DiagramAnalysis {
   isDiagram: boolean;
+  mode?: "image" | "generated";
+  sourceUrl?: string | null;
   title: string;
   description: string;
   components: DiagramComponent[];
@@ -67,7 +71,7 @@ export interface DiagramAnalysis {
 
 export const diagramAnalyzeRequestSchema = z.object({
   documentId: z.string().uuid(),
-  pageNumber: z.number().int().min(1).max(20),
+  pageNumber: z.number().int().min(1).max(100),
   language: z.enum(DIAGRAM_LANGUAGES).optional().default("en"),
   force: z.boolean().optional().default(false),
 });
@@ -116,6 +120,8 @@ export const rawDiagramResponseSchema = z.object({
 
 export const sanitizedDiagramAnalysisSchema = z.object({
   isDiagram: z.boolean(),
+  mode: z.enum(["image", "generated"]).optional(),
+  sourceUrl: z.string().nullable().optional(),
   title: z.string(),
   description: z.string(),
   components: z.array(
@@ -131,6 +137,7 @@ export const sanitizedDiagramAnalysisSchema = z.object({
       }),
       explanation: z.string(),
       confidence: z.enum(CONFIDENCE_LEVELS),
+      sourceRef: z.string().optional(),
     })
   ),
   connections: z.array(
@@ -152,6 +159,7 @@ export const sanitizedDiagramAnalysisSchema = z.object({
         .optional(),
       style: z.enum(CONNECTION_STYLES).optional(),
       heads: z.enum(CONNECTION_HEADS).optional(),
+      uncertain: z.boolean().optional(),
     })
   ),
   narration: z.array(
@@ -415,5 +423,116 @@ export function sanitizeDiagramAnalysis(
       narration,
       warnings,
     },
+  };
+}
+
+export interface RawGeneratedDiagramInput {
+  title: string;
+  nodes: Array<{
+    id: string;
+    label: string;
+    detail: string;
+    sourceRef?: string;
+  }>;
+  links: Array<{
+    from: string;
+    to: string;
+    label: string;
+    uncertain?: boolean;
+  }>;
+}
+
+/**
+ * Converts a Mode 2 AI-generated concept graph into the exact same normalized
+ * `DiagramAnalysis` shape used by `/explorer/[diagramId]`.
+ * - Deduplicates node IDs and assigns clean non-overlapping normalized boxes.
+ * - Drops any link referencing a missing node or self-loop.
+ * - Marks unclear links `uncertain: true` with `style: "dashed"`.
+ */
+export function buildGeneratedDiagramAnalysis(
+  raw: RawGeneratedDiagramInput,
+  options?: { sourceUrl?: string | null; defaultSourceRef?: string }
+): DiagramAnalysis {
+  const seenIds = new Set<string>();
+  const validNodes = raw.nodes
+    .map((n) => ({
+      id: n.id.trim().replace(/\s+/g, "_").slice(0, 60),
+      label: n.label.trim().slice(0, 80),
+      detail: n.detail.trim().slice(0, 400),
+      sourceRef:
+        (n.sourceRef?.trim() || options?.defaultSourceRef || "Uploaded material").slice(
+          0,
+          140
+        ),
+    }))
+    .filter((n) => {
+      if (!n.id || !n.label || seenIds.has(n.id)) return false;
+      seenIds.add(n.id);
+      return true;
+    });
+
+  const count = validNodes.length;
+  const cols = count <= 2 ? Math.max(1, count) : count <= 4 ? 2 : 3;
+  const rows = Math.max(1, Math.ceil(count / cols));
+
+  const padX = 0.06;
+  const padY = 0.1;
+  const gapX = cols > 1 ? 0.06 : 0;
+  const gapY = rows > 1 ? 0.12 : 0;
+  const cellW = (1 - padX * 2 - gapX * (cols - 1)) / cols;
+  const cellH = Math.min(0.28, (1 - padY * 2 - gapY * (rows - 1)) / rows);
+
+  const components: DiagramComponent[] = validNodes.map((node, idx) => {
+    const col = idx % cols;
+    const row = Math.floor(idx / cols);
+    return {
+      id: node.id,
+      name: node.label,
+      kind: "component",
+      bbox: {
+        x: round4(padX + col * (cellW + gapX)),
+        y: round4(padY + row * (cellH + gapY)),
+        width: round4(cellW),
+        height: round4(cellH),
+      },
+      explanation: node.detail,
+      confidence: "medium",
+      sourceRef: node.sourceRef,
+    };
+  });
+
+  const connections: DiagramConnection[] = raw.links
+    .filter((l) => seenIds.has(l.from) && seenIds.has(l.to) && l.from !== l.to)
+    .map((l) => {
+      const uncertain = Boolean(l.uncertain);
+      return {
+        from: l.from,
+        to: l.to,
+        label: l.label.trim().slice(0, 80),
+        direction: "one-way" as const,
+        confidence: uncertain ? "low" : "medium",
+        style: uncertain ? "dashed" : "line",
+        heads: "end" as const,
+        uncertain,
+      };
+    });
+
+  return {
+    isDiagram: components.length > 0,
+    mode: "generated",
+    sourceUrl: options?.sourceUrl ?? null,
+    title: raw.title.trim().slice(0, 160),
+    description:
+      "AI-generated concept diagram built strictly from your uploaded material. Each node cites its source page, timestamp, or URL; dashed connections are uncertain.",
+    components,
+    connections,
+    narration: components.map((c, idx) => ({
+      step: idx + 1,
+      componentIds: [c.id],
+      text: `${c.name}: ${c.explanation}${c.sourceRef ? ` (${c.sourceRef})` : ""}`,
+    })),
+    warnings: [
+      "AI-generated from your material — verify key relationships against your original source.",
+    ],
   };
 }

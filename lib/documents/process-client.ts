@@ -4,10 +4,15 @@ import { createClient } from "@/lib/supabase/client";
 import {
   MAX_FILE_SIZE_BYTES,
   MAX_PDF_PAGES,
+  MAX_VIDEO_SIZE_BYTES,
   allowedTypeToMime,
   detectFileSignature,
+  detectVideoSignature,
   extensionToAllowedType,
+  extensionToVideoType,
+  videoTypeToMime,
   type AllowedFileType,
+  type AllowedVideoType,
 } from "./file-signature";
 
 export interface ProcessProgress {
@@ -539,5 +544,106 @@ export async function retryProcessDocument(params: {
     pageCount: Math.max(latestPageCount, pages.length),
     pagesNeedingReview: Array.from(allReviewPages).sort((a, b) => a - b),
     truncatedNotice,
+  };
+}
+
+export async function validateVideoFile(file: File): Promise<AllowedVideoType> {
+  if (file.size === 0) {
+    throwApiError("VALIDATION", "The selected video file is empty.");
+  }
+
+  if (file.size > MAX_VIDEO_SIZE_BYTES) {
+    throwApiError("FILE_TOO_LARGE", "Video file is larger than the 50 MB limit.");
+  }
+
+  const extType = extensionToVideoType(file.name);
+  if (!extType) {
+    throwApiError(
+      "UNSUPPORTED_TYPE",
+      "Only MP4, WebM, and MOV video files are supported."
+    );
+  }
+
+  const headerBuffer = await file.slice(0, 32).arrayBuffer();
+  const detected = detectVideoSignature(new Uint8Array(headerBuffer));
+  if (!detected) {
+    throwApiError(
+      "UNSUPPORTED_TYPE",
+      "The file contents do not match a valid MP4, WebM, or MOV video."
+    );
+  }
+
+  return detected;
+}
+
+export async function uploadAndProcessVideo(params: {
+  file: File;
+  language: string;
+  onProgress: (p: ProcessProgress) => void;
+}): Promise<{ documentId: string; pageCount: number }> {
+  const { file, language, onProgress } = params;
+
+  onProgress({ label: "Checking video format...", percent: 8 });
+  const videoType = await validateVideoFile(file);
+
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    throwApiError("UNAUTHORIZED", "Please sign in before uploading.");
+  }
+
+  onProgress({ label: "Creating private upload link...", percent: 18 });
+  const createRes = await fetch("/api/documents", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      fileName: file.name,
+      fileType: videoType,
+      sizeBytes: file.size,
+      subject: "Video Lesson",
+    }),
+  });
+
+  if (!createRes.ok) {
+    const apiErr = await readApiError(createRes);
+    throwApiError(apiErr.code, apiErr.message);
+  }
+
+  const { documentId, upload } = (await createRes.json()) as {
+    documentId: string;
+    upload: { path: string; token: string };
+  };
+
+  onProgress({ label: "Uploading video directly to private storage...", percent: 38 });
+  const { error: uploadErr } = await supabase.storage
+    .from("documents")
+    .uploadToSignedUrl(upload.path, upload.token, file, {
+      contentType: videoTypeToMime(videoType),
+    });
+
+  if (uploadErr) {
+    throw new Error("Could not upload video to private storage. Please try again.");
+  }
+
+  onProgress({ label: "Sending video to Gemini for timestamped sections...", percent: 68 });
+  const analyzeRes = await fetch("/api/documents/video", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ documentId, language }),
+  });
+
+  if (!analyzeRes.ok) {
+    const apiErr = await readApiError(analyzeRes);
+    throwApiError(apiErr.code, apiErr.message);
+  }
+
+  const data = (await analyzeRes.json()) as { pageCount?: number };
+  onProgress({ label: "Ready! Raw video removed from storage.", percent: 100 });
+
+  return {
+    documentId,
+    pageCount: data.pageCount ?? 1,
   };
 }

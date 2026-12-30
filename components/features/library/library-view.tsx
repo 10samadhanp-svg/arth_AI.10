@@ -6,16 +6,19 @@ import {
   BookOpen,
   Check,
   Download,
+  ExternalLink,
   FileText,
   GitFork,
   LayoutGrid,
   List,
   Network,
+  PlaySquare,
   Search,
   StickyNote,
   Trash2,
   WifiOff,
 } from "lucide-react";
+import { timestampToSeconds } from "@/lib/video/youtube";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { Badge, Button, Card, Modal } from "@/components/ui";
 import { AudioPlayer } from "@/components/learning/audio-player";
@@ -52,6 +55,18 @@ interface SavedBundleItem {
   previewImageUrl: string | null;
   audioUrl: string | null;
   openHref: string;
+  createdAt: string;
+}
+
+interface LegacySavedVideo {
+  id: string;
+  videoId: string;
+  canonicalUrl: string;
+  title: string;
+  language: string;
+  sections: Array<{ timestamp: string; heading: string; summary: string }>;
+  keyPoints: string[];
+  disclaimer: string;
   createdAt: string;
 }
 
@@ -135,6 +150,9 @@ export function LibraryView() {
   const { t } = useI18n();
   const [uploadedDocs, setUploadedDocs] = useState<UploadedDocumentSummary[]>([]);
   const [bundles, setBundles] = useState<SavedBundleItem[]>([]);
+  const [legacyVideos, setLegacyVideos] = useState<LegacySavedVideo[]>([]);
+  const [activeLegacyVideo, setActiveLegacyVideo] =
+    useState<LegacySavedVideo | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -241,6 +259,18 @@ export function LibraryView() {
     getDownloadedBundleIds()
       .then((ids) => {
         if (active) setDownloadedIds(ids);
+      })
+      .catch(() => {});
+
+    fetch("/api/video/analyze")
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return (await res.json()) as { videos?: LegacySavedVideo[] };
+      })
+      .then((json) => {
+        if (active && Array.isArray(json?.videos)) {
+          setLegacyVideos(json.videos);
+        }
       })
       .catch(() => {});
 
@@ -1046,6 +1076,98 @@ export function LibraryView() {
           </div>
         )}
       </section>
+
+      {/* Previously saved Stage 15A YouTube summaries (read-only compatibility) */}
+      {legacyVideos.length > 0 && (
+        <section className="flex flex-col gap-3 border-t border-border-subtle pt-5">
+          <div className="flex items-center gap-2">
+            <PlaySquare className="h-4 w-4 text-primary" aria-hidden="true" />
+            <h2 className="font-heading text-base font-semibold text-ink">
+              Previously Saved Videos ({legacyVideos.length})
+            </h2>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            {legacyVideos.map((video) => (
+              <Card key={video.id} className="flex flex-col gap-2.5 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <Badge variant="primary">YouTube</Badge>
+                  <span className="text-[11px] text-ink-muted">
+                    {formatDate(video.createdAt)}
+                  </span>
+                </div>
+                <h3 className="font-heading text-sm font-semibold text-ink">
+                  {video.title}
+                </h3>
+                <p className="text-xs text-ink-muted">
+                  {video.sections.length} sections · {video.language.toUpperCase()}
+                </p>
+                <div className="mt-auto flex items-center justify-between border-t border-border-subtle pt-2.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setActiveLegacyVideo(video)}
+                    className="font-medium text-primary hover:underline cursor-pointer"
+                  >
+                    Open summary
+                  </button>
+                  <a
+                    href={video.canonicalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-ink-muted hover:text-ink"
+                  >
+                    <span>YouTube</span>
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                </div>
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Legacy saved video preview modal */}
+      <Modal
+        open={Boolean(activeLegacyVideo)}
+        onClose={() => setActiveLegacyVideo(null)}
+        title={activeLegacyVideo?.title ?? "Saved Video"}
+        description={activeLegacyVideo?.disclaimer}
+        footer={
+          <Button variant="outline" onClick={() => setActiveLegacyVideo(null)}>
+            Close
+          </Button>
+        }
+      >
+        {activeLegacyVideo && (
+          <div className="max-h-[60vh] space-y-3 overflow-y-auto pr-1 text-xs">
+            <ul className="space-y-2">
+              {activeLegacyVideo.sections.map((sec, idx) => (
+                <li
+                  key={idx}
+                  className="rounded-control border border-border-subtle bg-surface p-3"
+                >
+                  <a
+                    href={`${activeLegacyVideo.canonicalUrl}&t=${timestampToSeconds(sec.timestamp)}s`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mr-2 rounded-badge bg-highlight px-1.5 py-0.5 font-mono font-semibold text-on-highlight hover:underline"
+                  >
+                    {sec.timestamp}
+                  </a>
+                  <span className="font-semibold text-ink">{sec.heading}</span>
+                  <p className="mt-1 text-ink-muted">{sec.summary}</p>
+                </li>
+              ))}
+            </ul>
+            {activeLegacyVideo.keyPoints.length > 0 && (
+              <ul className="list-disc space-y-1 pl-4 text-ink-muted">
+                {activeLegacyVideo.keyPoints.map((kp, idx) => (
+                  <li key={idx}>{kp}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </Modal>
 
       {/* Delete Saved Bundle Confirmation Modal */}
       <Modal

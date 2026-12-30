@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
+  ExternalLink,
   MessageSquare,
   Network,
   RotateCcw,
@@ -50,6 +51,7 @@ interface DocumentDetail {
   pageCount: number;
   createdAt: string;
   originalFileUrl: string | null;
+  sourceUrl?: string | null;
   pages: DocumentPageItem[];
 }
 
@@ -212,13 +214,16 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
     setAnalyzingDiagram(true);
     setError(null);
     try {
-      const res = await fetch("/api/diagram/analyze", {
+      const endpoint = active.imageUrl
+        ? "/api/diagram/analyze"
+        : "/api/diagram/generate";
+      const payload = active.imageUrl
+        ? { documentId: doc.id, pageNumber: active.pageNumber }
+        : { documentId: doc.id, topic: doc.title };
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          documentId: doc.id,
-          pageNumber: active.pageNumber,
-        }),
+        body: JSON.stringify(payload),
       });
       const json = (await res.json().catch(() => ({}))) as {
         diagramId?: string;
@@ -226,7 +231,7 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
       };
       if (!res.ok || !json.diagramId) {
         throw new Error(
-          json.error?.message ?? "Could not analyze this page as a diagram."
+          json.error?.message ?? "Could not create a spatial diagram for this item."
         );
       }
       router.push(`/explorer/${json.diagramId}`);
@@ -234,7 +239,7 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
       setError(
         err instanceof Error
           ? err.message
-          : "Could not analyze this page as a diagram."
+          : "Could not create a spatial diagram for this item."
       );
       setAnalyzingDiagram(false);
     }
@@ -333,6 +338,20 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
             <p className="text-xs text-ink-muted">
               {totalPages} {totalPages === 1 ? "page" : "pages"} extracted ·{" "}
               {doc.fileType.toUpperCase()}
+              {doc.sourceUrl && /^https?:\/\//i.test(doc.sourceUrl) && (
+                <>
+                  {" · "}
+                  <a
+                    href={doc.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                  >
+                    <span>Source link</span>
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                </>
+              )}
             </p>
           </div>
 
@@ -367,7 +386,11 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
                 </span>
               </Button>
             )}
-            {doc.originalFileUrl && (
+            {doc.originalFileUrl &&
+              (doc.fileType === "pdf" ||
+                doc.fileType === "jpg" ||
+                doc.fileType === "jpeg" ||
+                doc.fileType === "png") && (
               <Button
                 variant="outline"
                 loading={retrying}
@@ -487,68 +510,84 @@ export function DocumentStudioView({ documentId }: DocumentStudioViewProps) {
                 <Badge variant="neutral">
                   Text source: {activePage.textSource}
                 </Badge>
-                {activePage.imageUrl && (
-                  <Button
-                    variant="primary"
-                    loading={analyzingDiagram}
-                    onClick={() => void handleExploreDiagram()}
-                    className="h-9 px-3.5 text-xs"
-                  >
-                    <Network className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>
-                      {analyzingDiagram
-                        ? t("common.generating")
-                        : activePage.diagramId
-                          ? t("studio.openDiagram")
-                          : t("studio.exploreDiagram")}
-                    </span>
-                  </Button>
-                )}
+                <Button
+                  variant="primary"
+                  loading={analyzingDiagram}
+                  onClick={() => void handleExploreDiagram()}
+                  className="h-9 px-3.5 text-xs"
+                >
+                  <Network className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    {analyzingDiagram
+                      ? t("common.generating")
+                      : activePage.diagramId
+                        ? t("studio.openDiagram")
+                        : activePage.imageUrl
+                          ? t("studio.exploreDiagram")
+                          : "Create spatial diagram"}
+                  </span>
+                </Button>
               </div>
             )}
           </div>
 
           <Tabs
             ariaLabel="Document page views"
-            items={[
-              {
-                id: "page",
-                label: "Page image",
-                content: (
-                  <div className="flex min-h-[360px] items-center justify-center rounded-card border border-navy-border bg-sidebar p-4 sm:p-6">
-                    {activePage?.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={activePage.imageUrl}
-                        alt={`${doc.title} — page ${activePage.pageNumber}`}
-                        className="max-h-[680px] w-auto rounded-control border border-navy-border/70 bg-white object-contain"
-                      />
-                    ) : (
-                      <p className="text-sm text-sidebar-muted">
-                        Page image is unavailable. Try Retry processing.
-                      </p>
-                    )}
-                  </div>
-                ),
-              },
-              {
-                id: "text",
-                label: "Extracted text",
-                content: (
-                  <div className="min-h-[260px] rounded-control border border-border-subtle bg-surface p-5">
-                    {activePage?.text ? (
-                      <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">
-                        {activePage.text}
-                      </p>
-                    ) : (
-                      <p className="text-sm text-ink-muted">
-                        No readable text was extracted from this page.
-                      </p>
-                    )}
-                  </div>
-                ),
-              },
-            ]}
+            items={
+              activePage?.imageUrl
+                ? [
+                    {
+                      id: "page",
+                      label: "Page image",
+                      content: (
+                        <div className="flex min-h-[360px] items-center justify-center rounded-card border border-navy-border bg-sidebar p-4 sm:p-6">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={activePage.imageUrl}
+                            alt={`${doc.title} — page ${activePage.pageNumber}`}
+                            className="max-h-[680px] w-auto rounded-control border border-navy-border/70 bg-white object-contain"
+                          />
+                        </div>
+                      ),
+                    },
+                    {
+                      id: "text",
+                      label: "Extracted text",
+                      content: (
+                        <div className="min-h-[260px] rounded-control border border-border-subtle bg-surface p-5">
+                          {activePage.text ? (
+                            <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">
+                              {activePage.text}
+                            </p>
+                          ) : (
+                            <p className="text-sm text-ink-muted">
+                              No readable text was extracted from this page.
+                            </p>
+                          )}
+                        </div>
+                      ),
+                    },
+                  ]
+                : [
+                    {
+                      id: "text",
+                      label: "Extracted text & timestamps",
+                      content: (
+                        <div className="min-h-[260px] rounded-control border border-border-subtle bg-surface p-5">
+                          {activePage?.text ? (
+                            <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">
+                              {activePage.text}
+                            </p>
+                          ) : (
+                            <p className="text-sm text-ink-muted">
+                              No readable text was extracted from this page.
+                            </p>
+                          )}
+                        </div>
+                      ),
+                    },
+                  ]
+            }
           />
         </Card>
       )}

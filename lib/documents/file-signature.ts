@@ -1,6 +1,10 @@
 export type AllowedFileType = "pdf" | "jpg" | "png";
+export type AllowedVideoType = "mp4" | "webm" | "mov";
+export type AllowedUploadType = AllowedFileType | AllowedVideoType;
 
 export const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB (Supabase Free max per file)
+export const MAX_VIDEO_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB
+export const MAX_LINK_BYTES = 15 * 1024 * 1024; // 15 MB for downloaded web/PDF/image links
 export const MAX_PDF_PAGES = 100;
 
 export function detectFileSignature(bytes: Uint8Array): AllowedFileType | null {
@@ -39,6 +43,58 @@ export function detectFileSignature(bytes: Uint8Array): AllowedFileType | null {
   }
 
   return null;
+}
+
+export function detectVideoSignature(bytes: Uint8Array): AllowedVideoType | null {
+  if (bytes.length < 12) return null;
+
+  // WebM / Matroska EBML header: 1A 45 DF A3
+  if (
+    bytes[0] === 0x1a &&
+    bytes[1] === 0x45 &&
+    bytes[2] === 0xdf &&
+    bytes[3] === 0xa3
+  ) {
+    return "webm";
+  }
+
+  // ISO BMFF (MP4 / MOV): bytes 4..7 are ASCII "ftyp"
+  if (
+    bytes[4] === 0x66 &&
+    bytes[5] === 0x74 &&
+    bytes[6] === 0x79 &&
+    bytes[7] === 0x70
+  ) {
+    const brand = String.fromCharCode(
+      bytes[8] ?? 0,
+      bytes[9] ?? 0,
+      bytes[10] ?? 0,
+      bytes[11] ?? 0
+    ).toLowerCase();
+    if (brand === "qt  ") return "mov";
+    return "mp4";
+  }
+
+  return null;
+}
+
+export function extensionToVideoType(fileName: string): AllowedVideoType | null {
+  const lower = fileName.trim().toLowerCase();
+  if (lower.endsWith(".mp4") || lower.endsWith(".m4v")) return "mp4";
+  if (lower.endsWith(".webm")) return "webm";
+  if (lower.endsWith(".mov")) return "mov";
+  return null;
+}
+
+export function videoTypeToMime(videoType: AllowedVideoType): string {
+  switch (videoType) {
+    case "mp4":
+      return "video/mp4";
+    case "webm":
+      return "video/webm";
+    case "mov":
+      return "video/quicktime";
+  }
 }
 
 export function extensionToAllowedType(fileName: string): AllowedFileType | null {

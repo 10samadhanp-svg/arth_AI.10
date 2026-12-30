@@ -7,15 +7,18 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
   MessageSquare,
   RefreshCw,
   RotateCcw,
   Search,
+  Volume2,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { Badge, Button, Card } from "@/components/ui";
+import { AudioPlayer } from "@/components/learning/audio-player";
 import { SaveBundleButton } from "@/components/learning/save-bundle-button";
 import { ConnectionArrows } from "@/components/features/explorer/connection-arrows";
 import type { DiagramAnalysis, DiagramComponent } from "@/lib/ai/diagram";
@@ -67,6 +70,11 @@ export function DiagramExplorerView({
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set());
   const [announcement, setAnnouncement] = useState("");
   const [imgSize, setImgSize] = useState({ width: 1000, height: 700 });
+  const [audioLoading, setAudioLoading] = useState(false);
+  const [audioUrls, setAudioUrls] = useState<Record<string, string>>({});
+  const [audioError, setAudioError] = useState<string | null>(null);
+
+  const isGenerated = analysis.mode === "generated" || (!imageUrl && model === "ai-generated");
 
   const componentById = useMemo(() => {
     const map = new Map<string, DiagramComponent>();
@@ -122,7 +130,7 @@ export function DiagramExplorerView({
         inputs: [],
         outputs: [],
         relatedIds: [] as string[],
-        textList: [] as Array<{ id: string; text: string; isOutgoing: boolean }>,
+        textList: [] as Array<{ id: string; text: string; isOutgoing: boolean; uncertain: boolean }>,
       };
     }
     const inputs = analysis.connections
@@ -138,7 +146,7 @@ export function DiagramExplorerView({
         label: c.label || "connection",
       }));
     const relSet = new Set<string>();
-    const textList: Array<{ id: string; text: string; isOutgoing: boolean }> = [];
+    const textList: Array<{ id: string; text: string; isOutgoing: boolean; uncertain: boolean }> = [];
     for (let i = 0; i < analysis.connections.length; i += 1) {
       const c = analysis.connections[i];
       if (c.from !== selectedId && c.to !== selectedId) continue;
@@ -157,6 +165,7 @@ export function DiagramExplorerView({
         id: `${c.from}-${c.to}-${i}`,
         text: `${fromName} ${sym} ${toName}${labelPart}`,
         isOutgoing: c.from === selectedId,
+        uncertain: Boolean(c.uncertain),
       });
     }
     return { inputs, outputs, relatedIds: Array.from(relSet), textList };
@@ -194,11 +203,84 @@ export function DiagramExplorerView({
     );
   };
 
+  const handleListenSelected = async () => {
+    if (!selected || audioLoading) return;
+    setAudioError(null);
+    if (audioUrls[selected.id]) return;
+
+    setAudioLoading(true);
+    try {
+      const res = await fetch("/api/audio/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          diagramId,
+          componentId: selected.id,
+          language: "en",
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        audioUrl?: string;
+        error?: { message?: string };
+      };
+      if (!res.ok || !json.audioUrl) {
+        const msg = json.error?.message ?? "Could not generate audio right now.";
+        if (typeof window !== "undefined" && "speechSynthesis" in window) {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(
+            `${selected.name}. ${selected.explanation}`
+          );
+          window.speechSynthesis.speak(utter);
+          setAudioError(`${msg} Playing with your browser voice instead.`);
+        } else {
+          setAudioError(msg);
+        }
+        return;
+      }
+      setAudioUrls((prev) => ({ ...prev, [selected.id]: json.audioUrl! }));
+    } catch {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(
+          `${selected.name}. ${selected.explanation}`
+        );
+        window.speechSynthesis.speak(utter);
+        setAudioError("Network error. Playing with your browser voice instead.");
+      } else {
+        setAudioError("Network error while generating audio.");
+      }
+    } finally {
+      setAudioLoading(false);
+    }
+  };
+
   const handleReanalyze = async () => {
     setReanalyzing(true);
     setReanalyzeError(null);
     setAnnouncement("Re-analysing diagram paths and components.");
     try {
+      if (isGenerated) {
+        const res = await fetch("/api/diagram/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ documentId, topic: analysis.title, force: true }),
+        });
+        const json = (await res.json().catch(() => ({}))) as {
+          error?: { message?: string };
+          analysis?: DiagramAnalysis;
+        };
+        if (!res.ok || !json.analysis) {
+          throw new Error(json.error?.message ?? "Could not regenerate diagram.");
+        }
+        setAnalysis(json.analysis);
+        setModel("ai-generated");
+        setSelectedId(json.analysis.components[0]?.id ?? null);
+        setStepIndex(-1);
+        setAudioUrls({});
+        setAnnouncement("Diagram regenerated from your material.");
+        return;
+      }
+
       const res = await fetch("/api/diagram/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -231,6 +313,7 @@ export function DiagramExplorerView({
       setModel(json.model ?? model);
       setSelectedId(next.components[0]?.id ?? null);
       setStepIndex(-1);
+      setAudioUrls({});
       setAnnouncement("Diagram re-analysis complete.");
     } catch (err) {
       const msg =
@@ -336,15 +419,30 @@ export function DiagramExplorerView({
             >
               {t("explorer.allDiagrams")}
             </Link>
-            <Badge variant="primary">Page {pageNumber}</Badge>
-            {model && <Badge variant="neutral">{model}</Badge>}
+            {isGenerated ? (
+              <Badge variant="warning">AI-generated from your material</Badge>
+            ) : (
+              <Badge variant="primary">Page {pageNumber}</Badge>
+            )}
+            {analysis.sourceUrl && /^https?:\/\//i.test(analysis.sourceUrl) && (
+              <a
+                href={analysis.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+              >
+                <span>Source</span>
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            )}
+            {model && !isGenerated && <Badge variant="neutral">{model}</Badge>}
           </div>
           <h1 className="font-heading text-2xl font-semibold tracking-tight text-ink">
             {analysis.title}
           </h1>
           <p className="text-sm text-ink-muted">
-            Click any part to inspect its explanation, connections, and
-            narration.
+            Click any part of a diagram to see where it is, what it connects to,
+            and hear it explained.
           </p>
         </div>
 
@@ -447,12 +545,64 @@ export function DiagramExplorerView({
                 />
                 <span>Incoming</span>
               </span>
-              <span>↔ Two-way · — Unknown direction · dashed: route not traced</span>
+              <span>↔ Two-way · — Unknown direction · dashed: uncertain or route not traced</span>
             </div>
 
-            {/* Centered scrollable image stage */}
+            {/* Centered scrollable image or generated concept-graph stage */}
             <div className="flex min-h-[360px] items-center justify-center overflow-auto rounded-control border border-navy-border/60 bg-navy-surface/35 p-3 sm:p-4">
-              {imageUrl ? (
+              {isGenerated ? (
+                <div
+                  className="relative mx-auto aspect-[16/10] min-h-[340px] shrink-0 rounded-control border border-navy-border bg-sidebar/90 transition-all duration-150"
+                  style={{ width: `${zoom}%`, maxWidth: zoom <= 100 ? "100%" : "none" }}
+                >
+                  <ConnectionArrows
+                    width={1000}
+                    height={625}
+                    connections={analysis.connections}
+                    componentById={componentById}
+                    allComponents={analysis.components}
+                    selectedId={selectedId}
+                    activeStepIds={activeStep ? activeStep.componentIds : null}
+                  />
+                  <div className="absolute inset-0">
+                    {orderedComponents.map((comp, idx) => {
+                      const isHighlighted = highlightedIds.has(comp.id);
+                      const isConnected = !isHighlighted && connectedIds.has(comp.id);
+                      const nodeStyle = isHighlighted
+                        ? "border-2 border-signal bg-primary text-white shadow-[0_0_0_2px_rgba(25,181,204,0.45)]"
+                        : isConnected
+                          ? "border-2 border-dashed border-signal bg-navy-surface text-white"
+                          : "border border-navy-border bg-navy-surface/95 text-on-sidebar hover:border-primary";
+                      return (
+                        <button
+                          key={comp.id}
+                          type="button"
+                          aria-label={`${comp.name}${comp.sourceRef ? `, source ${comp.sourceRef}` : ""}`}
+                          aria-pressed={selectedId === comp.id}
+                          onClick={() => selectComponent(comp.id)}
+                          style={{
+                            left: `${comp.bbox.x * 100}%`,
+                            top: `${comp.bbox.y * 100}%`,
+                            width: `${comp.bbox.width * 100}%`,
+                            height: `${comp.bbox.height * 100}%`,
+                            zIndex: idx + 1,
+                          }}
+                          className={`absolute flex flex-col items-center justify-center gap-1 rounded-card px-2 py-1.5 text-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-white ${nodeStyle}`}
+                        >
+                          <span className="line-clamp-2 font-heading text-xs font-semibold leading-tight sm:text-sm">
+                            {comp.name}
+                          </span>
+                          {comp.sourceRef && (
+                            <span className="max-w-full truncate rounded-badge bg-sidebar/60 px-1.5 py-0.5 font-mono text-[10px] text-sidebar-muted">
+                              {comp.sourceRef}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : imageUrl ? (
                 <div
                   className="relative mx-auto shrink-0 transition-all duration-150"
                   style={{ width: `${zoom}%`, maxWidth: zoom <= 100 ? "100%" : "none" }}
@@ -689,10 +839,27 @@ export function DiagramExplorerView({
                 <h2 className="font-heading text-xl font-semibold text-ink">
                   {selected.name}
                 </h2>
+                {selected.sourceRef && (
+                  <p className="font-mono text-[11px] font-medium text-primary">
+                    Source: {selected.sourceRef}
+                  </p>
+                )}
                 <p className="text-sm leading-relaxed text-ink-muted">
                   {selected.explanation || "No explanation available."}
                 </p>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  <Button
+                    variant="outline"
+                    loading={audioLoading}
+                    disabled={audioLoading}
+                    onClick={() => void handleListenSelected()}
+                    className="h-8 px-2.5 text-xs"
+                  >
+                    {!audioLoading && (
+                      <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>{audioLoading ? "Generating..." : "Listen"}</span>
+                  </Button>
                   <Button
                     variant="outline"
                     disabled={visibleComponents.length <= 1}
@@ -745,6 +912,19 @@ export function DiagramExplorerView({
                   >
                     Restore hidden boxes ({hiddenIds.size})
                   </button>
+                )}
+                {audioError && (
+                  <p role="alert" className="text-[11px] font-medium text-warning">
+                    {audioError}
+                  </p>
+                )}
+                {audioUrls[selected.id] && (
+                  <AudioPlayer
+                    src={audioUrls[selected.id]}
+                    label={`${selected.name} audio`}
+                    autoPlay
+                    onError={(msg) => setAudioError(msg)}
+                  />
                 )}
               </div>
 
@@ -805,7 +985,10 @@ export function DiagramExplorerView({
                           }`}
                           aria-hidden="true"
                         />
-                        <span>{item.text}</span>
+                        <span>
+                          {item.text}
+                          {item.uncertain ? " (uncertain)" : ""}
+                        </span>
                       </li>
                     ))}
                   </ul>

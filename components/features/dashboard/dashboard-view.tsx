@@ -1,27 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import {
-  AlertCircle,
-  ArrowRight,
-  BookOpen,
-  FileUp,
-  Network,
-  RotateCcw,
-  Sparkles,
-  Upload,
-} from "lucide-react";
+import { ArrowRight, BookOpen, Network } from "lucide-react";
 import { PageHeader } from "@/components/layout";
 import { useI18n } from "@/components/i18n/i18n-provider";
-import { Badge, Button, Card, ProgressBar } from "@/components/ui";
+import { Badge, Card } from "@/components/ui";
 import { StudyTrackerCard } from "./study-tracker-card";
-import {
-  uploadAndProcessDocument,
-  validateUploadFile,
-  type ProcessProgress,
-} from "@/lib/documents/process-client";
+import { UnifiedUploadBox } from "@/components/features/upload/unified-upload-box";
 
 interface ContinueLearningItem {
   id: string;
@@ -39,15 +25,7 @@ export interface DashboardViewProps {
 }
 
 export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
-  const router = useRouter();
   const { t } = useI18n();
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [dragging, setDragging] = useState(false);
-  const [language, setLanguage] = useState<"en" | "mr">("en");
-  const [progress, setProgress] = useState<ProcessProgress | null>(null);
-  const [processing, setProcessing] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<{ code: string; message: string } | null>(null);
   const [continueItems, setContinueItems] = useState<ContinueLearningItem[]>([]);
   const [continueLoaded, setContinueLoaded] = useState(false);
 
@@ -125,67 +103,6 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
     };
   }, []);
 
-  const handleFileChosen = async (file: File | undefined) => {
-    setErrorMsg(null);
-    setProgress(null);
-    if (!file) {
-      setSelectedFile(null);
-      return;
-    }
-
-    try {
-      await validateUploadFile(file);
-      setSelectedFile(file);
-    } catch (err) {
-      setSelectedFile(null);
-      const code =
-        err instanceof Error && "code" in err
-          ? String((err as { code?: string }).code ?? "VALIDATION")
-          : "VALIDATION";
-      const message =
-        err instanceof Error ? err.message : "Could not read selected file.";
-      setErrorMsg({ code, message });
-    }
-  };
-
-  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    setDragging(false);
-    const file = event.dataTransfer.files?.[0];
-    void handleFileChosen(file);
-  };
-
-  const handleUploadAndOpen = async () => {
-    if (!selectedFile) {
-      fileInputRef.current?.click();
-      return;
-    }
-
-    setErrorMsg(null);
-    setProcessing(true);
-    try {
-      const result = await uploadAndProcessDocument({
-        file: selectedFile,
-        subject: "Computer Organization and Architecture",
-        onProgress: setProgress,
-      });
-      router.push(`/studio/${result.documentId}`);
-      router.refresh();
-    } catch (err) {
-      const code =
-        err instanceof Error && "code" in err
-          ? String((err as { code?: string }).code ?? "SERVER")
-          : "SERVER";
-      const message =
-        err instanceof Error
-          ? err.message
-          : "Upload failed. Please try again.";
-      setErrorMsg({ code, message });
-      setProcessing(false);
-      setProgress(null);
-    }
-  };
-
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <PageHeader
@@ -210,151 +127,9 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
               {t("dashboard.heroSubtitle")}
             </p>
 
-            {/* Upload dropzone */}
-            <div
-              onDragOver={(event) => {
-                event.preventDefault();
-                if (!processing) setDragging(true);
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={handleDrop}
-              className={`mt-1 flex flex-col items-center gap-3 rounded-card border border-dashed px-5 py-6 text-center transition-colors duration-150 ${
-                dragging
-                  ? "border-primary bg-navy-surface"
-                  : "border-navy-border bg-navy-surface/60"
-              }`}
-            >
-              <span
-                className="flex h-11 w-11 items-center justify-center rounded-control bg-primary text-white"
-                aria-hidden="true"
-              >
-                <FileUp className="h-5 w-5" />
-              </span>
-              <div className="flex flex-col gap-1">
-                <p className="text-sm font-medium text-on-sidebar">
-                  {selectedFile
-                    ? `${t("dashboard.dropzoneSelected")}: ${selectedFile.name}`
-                    : t("dashboard.dropzoneIdle")}
-                </p>
-                <p className="text-xs text-sidebar-muted">
-                  {t("dashboard.dropzoneRules")}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".pdf,.png,.jpg,.jpeg"
-                  disabled={processing}
-                  className="hidden"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    void handleFileChosen(file);
-                    event.target.value = "";
-                  }}
-                />
-                <Button
-                  variant="outline"
-                  disabled={processing}
-                  className="h-9 border-navy-border bg-navy-surface px-3.5 text-xs text-on-sidebar hover:border-sidebar-muted hover:bg-navy-surface/80"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{t("dashboard.browseFiles")}</span>
-                </Button>
-
-                <div
-                  role="group"
-                  aria-label="Explanation language"
-                  className="inline-flex rounded-control border border-navy-border bg-sidebar p-0.5"
-                >
-                  <button
-                    type="button"
-                    aria-pressed={language === "en"}
-                    disabled={processing}
-                    onClick={() => setLanguage("en")}
-                    className={`rounded-badge px-2.5 py-1 text-xs font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary ${
-                      language === "en"
-                        ? "bg-primary text-white"
-                        : "text-sidebar-muted hover:text-on-sidebar"
-                    }`}
-                  >
-                    English
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={language === "mr"}
-                    disabled={processing}
-                    onClick={() => setLanguage("mr")}
-                    className={`rounded-badge px-2.5 py-1 text-xs font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary ${
-                      language === "mr"
-                        ? "bg-primary text-white"
-                        : "text-sidebar-muted hover:text-on-sidebar"
-                    }`}
-                  >
-                    मराठी
-                  </button>
-                </div>
-              </div>
-
-              {processing && progress && (
-                <div className="mt-2 w-full max-w-sm text-left">
-                  <ProgressBar
-                    label={progress.label}
-                    value={progress.percent}
-                    showValue
-                    tone="primary"
-                    className="[&_span]:text-on-sidebar"
-                  />
-                  {progress.warning && (
-                    <p className="mt-2 rounded-badge bg-warning-bg px-2.5 py-1.5 text-[11px] font-medium text-warning">
-                      {progress.warning}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {errorMsg && (
-                <div
-                  role="alert"
-                  className="mt-2 flex w-full max-w-md items-start gap-2 rounded-control border border-error/40 bg-error-bg px-3 py-2 text-left text-xs text-error"
-                >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  <div className="flex flex-col gap-0.5">
-                    <span className="font-mono text-[10px] font-semibold">
-                      {errorMsg.code}
-                    </span>
-                    <span>{errorMsg.message}</span>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Button
-                variant="primary"
-                loading={processing}
-                onClick={() => void handleUploadAndOpen()}
-                className="px-5"
-              >
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                <span>
-                  {selectedFile
-                    ? t("dashboard.uploadAndOpen")
-                    : t("dashboard.selectFileCta")}
-                </span>
-              </Button>
-              {errorMsg && selectedFile && !processing && (
-                <Button
-                  variant="outline"
-                  onClick={() => void handleUploadAndOpen()}
-                  className="h-11 border-navy-border bg-navy-surface px-4 text-on-sidebar hover:bg-navy-surface/80"
-                >
-                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                  <span>{t("common.retry")}</span>
-                </Button>
-              )}
+            {/* Shared 4-tab upload box (File, Video, Link, Text) */}
+            <div className="mt-1">
+              <UnifiedUploadBox />
             </div>
 
             <p className="text-[11px] text-sidebar-muted">
@@ -463,28 +238,6 @@ export function DashboardView({ firstName = "Student" }: DashboardViewProps) {
               <span>{t("dashboard.openExplorer")}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
-          </Card>
-
-          <Card className="flex flex-col gap-3 p-6 md:col-span-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <h3 className="font-heading text-base font-semibold text-ink">
-                  YouTube Video Learning
-                </h3>
-                <Badge variant="warning">Preview</Badge>
-              </div>
-              <Link
-                href="/video"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:text-primary-hover hover:underline"
-              >
-                <span>Open Video Summary</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </div>
-            <p className="text-sm text-ink-muted">
-              Paste a public YouTube lecture link to get timestamped sections
-              and key points.
-            </p>
           </Card>
         </div>
       </section>

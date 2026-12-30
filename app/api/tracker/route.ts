@@ -6,6 +6,7 @@ import {
   toIstDateKey,
   type TopicAttemptSnapshot,
 } from "@/lib/learning/topics";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 interface StoredAttemptEntry {
   time?: unknown;
@@ -19,9 +20,10 @@ export async function GET() {
     const { supabase, user } = await requireUser();
     const todayIst = toIstDateKey(new Date());
 
+    const admin = createAdminClient();
     const [{ data: quizRows, error: qErr }, { data: convRows }] =
       await Promise.all([
-        supabase
+        admin
           .from("quizzes")
           .select("id, document_id, topic, language, questions, results, created_at")
           .eq("user_id", user.id)

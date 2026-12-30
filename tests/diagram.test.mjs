@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import {
+  buildGeneratedDiagramAnalysis,
   convertAndValidatePath,
   convertBox2dToBbox,
   sanitizeDiagramAnalysis,
+  sanitizedDiagramAnalysisSchema,
 } from "../lib/ai/diagram.ts";
 
 // 1. Valid box_2d conversion [ymin, xmin, ymax, xmax] (0-1000) -> {x, y, width, height} (0-1)
@@ -243,5 +245,54 @@ assert.equal(withPaths.data.connections[1].heads, undefined);
 assert.equal(withPaths.data.connections[2].path, undefined);
 assert.equal(withPaths.data.connections[2].style, "dashed");
 assert.equal(withPaths.data.connections[2].heads, "both");
+
+// Mode 2 generated concept diagram: deduplicates IDs, strips bad links, preserves sourceRef & uncertain flag
+const generated = buildGeneratedDiagramAnalysis(
+  {
+    title: "CPU Concept Map",
+    nodes: [
+      { id: "alu", label: "ALU", detail: "Performs arithmetic.", sourceRef: "Page 2" },
+      { id: "alu", label: "Duplicate ALU", detail: "Should be dropped." },
+      { id: "cu", label: "Control Unit", detail: "Directs signals.", sourceRef: "03:15" },
+    ],
+    links: [
+      { from: "cu", to: "alu", label: "sends control", uncertain: false },
+      { from: "alu", to: "alu", label: "self loop" },
+      { from: "cu", to: "missing", label: "bad target" },
+      { from: "alu", to: "cu", label: "status", uncertain: true },
+    ],
+  },
+  { sourceUrl: "https://example.com/cpu" }
+);
+assert.equal(generated.mode, "generated");
+assert.equal(generated.components.length, 2);
+assert.equal(generated.components[0].sourceRef, "Page 2");
+assert.equal(generated.components[1].sourceRef, "03:15");
+assert.equal(generated.connections.length, 2);
+assert.equal(generated.connections[0].uncertain, false);
+assert.equal(generated.connections[1].uncertain, true);
+assert.equal(generated.connections[1].style, "dashed");
+assert.equal(sanitizedDiagramAnalysisSchema.safeParse(generated).success, true);
+
+// Old Mode 1 saved diagrams (without mode/sourceRef/uncertain) still pass validation
+const legacyValid = sanitizedDiagramAnalysisSchema.safeParse({
+  isDiagram: true,
+  title: "Old CPU Diagram",
+  description: "Saved before Mode 2.",
+  components: [
+    {
+      id: "alu",
+      name: "ALU",
+      kind: "component",
+      bbox: { x: 0.1, y: 0.1, width: 0.3, height: 0.2 },
+      explanation: "Math unit.",
+      confidence: "high",
+    },
+  ],
+  connections: [],
+  narration: [],
+  warnings: [],
+});
+assert.equal(legacyValid.success, true);
 
 console.log("DIAGRAM_TESTS_PASSED");

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { AlertCircle } from "lucide-react";
 import { Card } from "@/components/ui";
 import { DiagramExplorerView } from "@/components/features/explorer/diagram-explorer-view";
+import { DiagramUpgradeCard } from "@/components/features/explorer/diagram-upgrade-card";
 import { sanitizedDiagramAnalysisSchema } from "@/lib/ai/diagram";
 import { createClient } from "@/lib/supabase/server";
 
@@ -87,13 +88,6 @@ async function DiagramLoader({
     );
   }
 
-  const parsed = sanitizedDiagramAnalysisSchema.safeParse(diagram.analysis);
-  if (!parsed.success) {
-    return (
-      <NotFoundCard message="The saved diagram analysis is corrupted or incomplete. Re-run analysis from Visual Studio." />
-    );
-  }
-
   const { data: page } = await supabase
     .from("document_pages")
     .select("image_path")
@@ -108,6 +102,34 @@ async function DiagramLoader({
       .from("documents")
       .createSignedUrl(page.image_path, 3600);
     imageUrl = signed?.signedUrl ?? null;
+  }
+
+  const parsed = sanitizedDiagramAnalysisSchema.safeParse(diagram.analysis);
+  const needsUpgrade =
+    !parsed.success ||
+    (parsed.data.isDiagram && parsed.data.components.length === 0);
+
+  if (needsUpgrade) {
+    const rawObj =
+      diagram.analysis && typeof diagram.analysis === "object"
+        ? (diagram.analysis as { title?: unknown; description?: unknown })
+        : null;
+    return (
+      <DiagramUpgradeCard
+        documentId={diagram.document_id as string}
+        pageNumber={diagram.page_number as number}
+        title={
+          (typeof rawObj?.title === "string" && rawObj.title) ||
+          (diagram.title as string) ||
+          `Page ${diagram.page_number as number}`
+        }
+        description={
+          typeof rawObj?.description === "string" ? rawObj.description : ""
+        }
+        imageUrl={imageUrl}
+        preferGenerated={!imageUrl || diagram.model === "ai-generated"}
+      />
+    );
   }
 
   return (

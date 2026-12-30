@@ -81,6 +81,7 @@ export async function POST(request: Request) {
 
     // Parallelize independent ownership & context lookups to cut sequential DB latency.
     const tDbStart = performance.now();
+    const admin = createAdminClient();
     const [docRes, pagesRes, profileRes, quizListRes] = await Promise.all([
       supabase
         .from("documents")
@@ -99,7 +100,7 @@ export async function POST(request: Request) {
         .select("share_doubts")
         .eq("id", user.id)
         .maybeSingle(),
-      supabase
+      admin
         .from("quizzes")
         .select("topic, questions, results, created_at")
         .eq("user_id", user.id)
