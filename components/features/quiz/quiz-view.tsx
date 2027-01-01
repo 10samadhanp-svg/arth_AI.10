@@ -12,6 +12,7 @@ import {
   Network,
   RotateCcw,
   Sparkles,
+  Volume2,
   XCircle,
 } from "lucide-react";
 import { useI18n } from "@/components/i18n/i18n-provider";
@@ -48,13 +49,6 @@ interface SubmitResultState {
   allCorrect: boolean;
 }
 
-interface GeneratedDiagramState {
-  title: string;
-  nodes: Array<{ id: string; label: string; detail: string }>;
-  links: Array<{ from: string; to: string; label: string }>;
-  aiGenerated: boolean;
-}
-
 export function QuizView({
   quizId,
   documentId,
@@ -70,9 +64,6 @@ export function QuizView({
   const [selected, setSelected] = useState<Record<number, number>>({});
   const [submitting, setSubmitting] = useState(false);
   const [generatingNext, setGeneratingNext] = useState(false);
-  const [generatingDiagram, setGeneratingDiagram] = useState(false);
-  const [generatedDiagram, setGeneratedDiagram] =
-    useState<GeneratedDiagramState | null>(null);
   const [result, setResult] = useState<SubmitResultState | null>(null);
   const [attempts, setAttempts] = useState(initialAttempts);
   const [lastScore, setLastScore] = useState<number | null>(initialLastScore);
@@ -212,44 +203,6 @@ export function QuizView({
       setAnnouncement(`Error: ${msg}`);
     } finally {
       setGeneratingNext(false);
-    }
-  };
-
-  const handleGenerateWeakDiagram = async (targetTopic: string) => {
-    if (generatingDiagram) return;
-    setGeneratingDiagram(true);
-    setErrorMsg(null);
-    setAnnouncement(`Generating concept diagram for ${targetTopic}...`);
-    try {
-      const res = await fetch("/api/diagram/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          documentId,
-          topic: targetTopic,
-          language,
-        }),
-      });
-      const json = (await res.json().catch(() => ({}))) as GeneratedDiagramState & {
-        error?: { message?: string };
-      };
-      if (!res.ok || !Array.isArray(json.nodes)) {
-        const msg =
-          json.error?.message ?? "Could not generate concept diagram right now.";
-        setErrorMsg(msg);
-        return;
-      }
-      setGeneratedDiagram({
-        title: json.title,
-        nodes: json.nodes,
-        links: Array.isArray(json.links) ? json.links : [],
-        aiGenerated: true,
-      });
-      setAnnouncement(`AI-generated diagram ready for ${targetTopic}.`);
-    } catch {
-      setErrorMsg("Network error while generating diagram.");
-    } finally {
-      setGeneratingDiagram(false);
     }
   };
 
@@ -453,64 +406,10 @@ export function QuizView({
                         <Network className="h-3 w-3 text-ink-muted" aria-hidden="true" />
                         <span>View diagram</span>
                       </Link>
-                      <Button
-                        variant="outline"
-                        loading={generatingDiagram}
-                        disabled={generatingDiagram}
-                        onClick={() => void handleGenerateWeakDiagram(concept)}
-                        className="h-8 px-2.5 text-[11px]"
-                      >
-                        <span>
-                          {generatingDiagram ? "Generating..." : "AI diagram"}
-                        </span>
-                      </Button>
                     </div>
                   </div>
                 ))}
               </div>
-              {generatedDiagram && (
-                <div className="rounded-control border border-navy-border bg-sidebar p-4 text-on-sidebar">
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-heading text-sm font-semibold text-white">
-                      {generatedDiagram.title}
-                    </h3>
-                    <Badge variant="warning">AI-generated</Badge>
-                  </div>
-                  <div className="grid gap-2.5 sm:grid-cols-2">
-                    {generatedDiagram.nodes.map((node) => (
-                      <div
-                        key={node.id}
-                        className="rounded-control border border-navy-border bg-navy-surface p-3"
-                      >
-                        <p className="font-mono text-xs font-semibold text-white">
-                          {node.label}
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-sidebar-muted">
-                          {node.detail}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                  {generatedDiagram.links.length > 0 && (
-                    <ul className="mt-3 space-y-1 border-t border-navy-border/70 pt-2.5 text-[11px] text-sidebar-muted">
-                      {generatedDiagram.links.map((link, idx) => {
-                        const fromLabel =
-                          generatedDiagram.nodes.find((n) => n.id === link.from)
-                            ?.label ?? link.from;
-                        const toLabel =
-                          generatedDiagram.nodes.find((n) => n.id === link.to)
-                            ?.label ?? link.to;
-                        return (
-                          <li key={idx}>
-                            {fromLabel} → {toLabel}
-                            {link.label ? `: ${link.label}` : ""}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </div>
-              )}
             </div>
           )}
         </Card>
@@ -527,10 +426,39 @@ export function QuizView({
       )}
 
       {/* Question cards */}
+      {result && (
+        <p className="rounded-control border border-highlight bg-highlight/60 px-4 py-2.5 text-xs text-on-highlight">
+          Use this result simply to spot which ideas deserve another look — scores
+          help guide your revision and are never a measure of your intelligence.
+        </p>
+      )}
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         {questions.map((q, qIdx) => {
           const picked = selected[q.id];
           const res = resultById.get(q.id);
+          const speakQuestion = () => {
+            if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+            window.speechSynthesis.cancel();
+            const speech = [
+              `Question ${qIdx + 1}. ${q.text}`,
+              ...q.options.map((opt, idx) => `Option ${idx + 1}: ${opt}`),
+              res ? `Explanation: ${res.why}` : "",
+            ]
+              .filter(Boolean)
+              .join(". ");
+            const utter = new SpeechSynthesisUtterance(speech);
+            utter.lang =
+              language === "mr"
+                ? "mr-IN"
+                : language === "hi"
+                  ? "hi-IN"
+                  : language === "gu"
+                    ? "gu-IN"
+                    : language === "kn"
+                      ? "kn-IN"
+                      : "en-IN";
+            window.speechSynthesis.speak(utter);
+          };
 
           return (
             <Card key={q.id} className="p-5">
@@ -542,18 +470,29 @@ export function QuizView({
                     </span>
                     {q.text}
                   </span>
-                  {res &&
-                    (res.correct ? (
-                      <Badge variant="success">
-                        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                        <span>{t("quiz.correct")}</span>
-                      </Badge>
-                    ) : (
-                      <Badge variant="error">
-                        <XCircle className="h-3 w-3" aria-hidden="true" />
-                        <span>{t("quiz.incorrect")}</span>
-                      </Badge>
-                    ))}
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={speakQuestion}
+                      aria-label={`Speak question ${qIdx + 1} with browser voice`}
+                      className="inline-flex h-7 items-center gap-1 rounded-badge border border-border-subtle bg-surface px-2 text-[11px] font-medium text-ink-muted cursor-pointer hover:border-primary hover:text-primary"
+                    >
+                      <Volume2 className="h-3 w-3" aria-hidden="true" />
+                      <span>Read</span>
+                    </button>
+                    {res &&
+                      (res.correct ? (
+                        <Badge variant="success">
+                          <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                          <span>{t("quiz.correct")}</span>
+                        </Badge>
+                      ) : (
+                        <Badge variant="error">
+                          <XCircle className="h-3 w-3" aria-hidden="true" />
+                          <span>{t("quiz.incorrect")}</span>
+                        </Badge>
+                      ))}
+                  </div>
                 </legend>
 
                 <div className="grid gap-2.5 sm:grid-cols-2">

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AlertCircle, MessageSquare, Sparkles, Volume2 } from "lucide-react";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { Badge, Button, Card, Select, TextField } from "@/components/ui";
-import { AudioPlayer } from "@/components/learning/audio-player";
+import { useLearningSync } from "@/components/learning/learning-sync-provider";
 import { SaveBundleButton } from "@/components/learning/save-bundle-button";
 import { InteractiveConceptMap } from "./interactive-concept-map";
 import {
@@ -65,6 +65,7 @@ export function ConceptBridgeView({
   initialDocumentId = "",
 }: ConceptBridgeViewProps) {
   const { t } = useI18n();
+  const { loadAndPlay } = useLearningSync();
   const [docs, setDocs] = useState<DocumentOption[]>([]);
   const [documentId, setDocumentId] = useState<string>(initialDocumentId);
   const [conceptInput, setConceptInput] = useState(initialConcept);
@@ -190,6 +191,28 @@ export function ConceptBridgeView({
 
   const handleListenLocalized = async () => {
     if (audioLoading || !active?.explanationId) return;
+    const playInDock = (url: string) => {
+      loadAndPlay({
+        id: `exp-${active.explanationId}-localized`,
+        title: active.concept,
+        audioUrl: url,
+        transcript: active.localized,
+        language: active.language,
+        targetType: "explanation",
+        targetId: active.explanationId!,
+        documentId: active.documentId || null,
+        pageNumber: active.pageRefs[0] ?? null,
+        sourceHref: "/concept-bridge",
+        timingMode: "estimated",
+      });
+    };
+
+    if (audioUrl) {
+      playInDock(audioUrl);
+      setStatusMessage(`${langMeta.name} audio playing in dock.`);
+      return;
+    }
+
     setAudioLoading(true);
     setAudioError(null);
     setStatusMessage(`Generating ${langMeta.name} audio...`);
@@ -218,7 +241,8 @@ export function ConceptBridgeView({
       }
 
       setAudioUrl(json.audioUrl);
-      setStatusMessage(`${langMeta.name} audio ready.`);
+      playInDock(json.audioUrl);
+      setStatusMessage(`${langMeta.name} audio ready in dock.`);
     } catch {
       const msg = "Network error while generating audio. Please try again.";
       setAudioError(msg);
@@ -492,14 +516,6 @@ export function ConceptBridgeView({
                 <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>{audioError}</span>
               </p>
-            )}
-            {audioUrl && (
-              <AudioPlayer
-                src={audioUrl}
-                label={`${langMeta.name} explanation audio`}
-                autoPlay
-                onError={(msg) => setAudioError(msg)}
-              />
             )}
           </div>
 

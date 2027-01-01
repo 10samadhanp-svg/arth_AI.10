@@ -23,6 +23,8 @@ import { useI18n } from "@/components/i18n/i18n-provider";
 import { Badge, Button, Card, Modal } from "@/components/ui";
 import { AudioPlayer } from "@/components/learning/audio-player";
 import { LearningLogCalendar } from "./learning-log-calendar";
+import { QuickNotesPanel } from "./quick-notes-panel";
+import { AudioBookmarksPanel } from "./audio-bookmarks-panel";
 import {
   getBundleSummary,
   type BundleItemType,
@@ -1177,6 +1179,15 @@ export function LibraryView() {
           </div>
         )}
       </Modal>
+
+      {/* Editable Quick Notes (reuses study_bundles with item_type='note') */}
+      <QuickNotesPanel
+        notes={bundles.filter((b) => b.itemType === "note")}
+        onRefresh={loadLibrary}
+      />
+
+      {/* Audio Bookmarks saved from the floating bottom audio dock */}
+      <AudioBookmarksPanel />
 
       {/* Learning Log Calendar (monthly IST view) */}
       <LearningLogCalendar />

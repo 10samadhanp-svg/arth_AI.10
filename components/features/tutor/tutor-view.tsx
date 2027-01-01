@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { Badge, Button, Card, Select } from "@/components/ui";
-import { AudioPlayer } from "@/components/learning/audio-player";
+import { useLearningSync } from "@/components/learning/learning-sync-provider";
 import { SaveBundleButton } from "@/components/learning/save-bundle-button";
 import { QuizLanguageModal } from "@/components/features/quiz/quiz-language-modal";
 import {
@@ -139,6 +139,7 @@ export interface TutorViewProps {
   initialDiagramTitle?: string;
   initialSelectedComponentId?: string;
   initialSelectedComponentName?: string;
+  initialQuestion?: string;
 }
 
 const MODE_LABELS: Record<TutorMode, string> = {
@@ -170,9 +171,11 @@ export function TutorView({
   initialDiagramTitle = "",
   initialSelectedComponentId = "",
   initialSelectedComponentName = "",
+  initialQuestion = "",
 }: TutorViewProps) {
   const router = useRouter();
   const { t } = useI18n();
+  const { loadAndPlay } = useLearningSync();
   const [docs, setDocs] = useState<DocumentOption[]>([]);
   const [docsLoaded, setDocsLoaded] = useState(false);
   const [documentId, setDocumentId] = useState(initialDocumentId);
@@ -189,9 +192,11 @@ export function TutorView({
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [turns, setTurns] = useState<TutorTurn[]>([]);
   const [composer, setComposer] = useState(
-    initialQuizId && initialWeakTopics.length > 0
-      ? `Explain my weak quiz topics simply: ${initialWeakTopics.join(", ")}`
-      : ""
+    initialQuestion.trim()
+      ? initialQuestion.trim().slice(0, 1000)
+      : initialQuizId && initialWeakTopics.length > 0
+        ? `Explain my weak quiz topics simply: ${initialWeakTopics.join(", ")}`
+        : ""
   );
   const [sending, setSending] = useState(false);
   const [sendingStep, setSendingStep] = useState<string>("");
@@ -359,33 +364,29 @@ export function TutorView({
     // Stop any other playing answer first
     stopAudioPlayback();
 
-    const playUrl = async (url: string) => {
-      if (!audioRef.current) {
-        const el = new Audio();
-        el.onended = () => {
-          setAudioPlayingId(null);
-          setAnnouncement("Finished playing tutor answer.");
-        };
-        el.onerror = () => {
-          setAudioPlayingId(null);
-          speakWithBrowserFallback(turn, "Could not play the generated audio.");
-        };
-        audioRef.current = el;
-      }
-      audioRef.current.src = url;
-      activeAudioIdRef.current = turn.id;
-      await audioRef.current.play();
-      setAudioPlayingId(turn.id);
-      setAnnouncement("Playing tutor answer.");
+    const playInDock = (url: string) => {
+      const transcriptText = buildTutorSpeechText(turn.answer, turn.language);
+      loadAndPlay({
+        id: `tutor-${turn.id}`,
+        title: turn.question.slice(0, 60) || "AI Tutor Answer",
+        audioUrl: url,
+        transcript: transcriptText,
+        language: turn.language,
+        targetType: "message",
+        targetId: turn.messageId ?? turn.id,
+        documentId: documentId || null,
+        diagramId: diagramId || null,
+        diagramComponentId: selectedComponentId || null,
+        pageNumber: turn.pageRefs[0] ?? null,
+        sourceHref: "/tutor",
+        timingMode: "estimated",
+      });
     };
 
     const cachedUrl = audioUrls[turn.id];
     if (cachedUrl) {
-      try {
-        await playUrl(cachedUrl);
-      } catch {
-        speakWithBrowserFallback(turn, "Could not play saved audio.");
-      }
+      playInDock(cachedUrl);
+      setAnnouncement("Playing tutor answer in audio dock.");
       return;
     }
 
@@ -417,7 +418,8 @@ export function TutorView({
       }
 
       setAudioUrls((prev) => ({ ...prev, [turn.id]: json.audioUrl! }));
-      setAnnouncement("Audio ready. Playing tutor answer.");
+      playInDock(json.audioUrl);
+      setAnnouncement("Audio ready. Playing tutor answer in dock.");
     } catch {
       speakWithBrowserFallback(turn, "Network error while generating AI audio.");
     } finally {
@@ -1094,15 +1096,6 @@ export function TutorView({
                     </Button>
                   </div>
                 </div>
-
-                {audioUrls[turn.id] && (
-                  <AudioPlayer
-                    src={audioUrls[turn.id]}
-                    label="Tutor answer audio"
-                    autoPlay
-                    onError={(msg) => setErrorMsg(msg)}
-                  />
-                )}
 
                 {/* Part 1: From document (or honest notice if missing) */}
                 {turn.foundInDocument && turn.answer.fromDocument ? (

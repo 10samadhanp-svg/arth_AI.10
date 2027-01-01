@@ -22,7 +22,7 @@ export async function GET(_request: Request, context: RouteContext) {
     const primary = await supabase
       .from("documents")
       .select(
-        "id, title, subject, file_path, file_type, status, error_message, page_count, source_url, created_at"
+        "id, title, subject, file_path, file_type, status, error_message, page_count, source_url, teaching_board, last_page_number, created_at"
       )
       .eq("id", id)
       .eq("user_id", user.id)
@@ -30,22 +30,40 @@ export async function GET(_request: Request, context: RouteContext) {
 
     if (
       primary.error &&
-      (primary.error.code === "42703" || primary.error.code === "PGRST204") &&
-      (primary.error.message ?? "").toLowerCase().includes("source_url")
+      (primary.error.code === "42703" || primary.error.code === "PGRST204")
     ) {
-      const fallback = await supabase
+      const mid = await supabase
         .from("documents")
         .select(
-          "id, title, subject, file_path, file_type, status, error_message, page_count, created_at"
+          "id, title, subject, file_path, file_type, status, error_message, page_count, source_url, created_at"
         )
         .eq("id", id)
         .eq("user_id", user.id)
         .maybeSingle();
-      if (fallback.error) {
-        console.error("Failed to load document:", fallback.error);
+      if (
+        mid.error &&
+        (mid.error.code === "42703" || mid.error.code === "PGRST204") &&
+        (mid.error.message ?? "").toLowerCase().includes("source_url")
+      ) {
+        const fallback = await supabase
+          .from("documents")
+          .select(
+            "id, title, subject, file_path, file_type, status, error_message, page_count, created_at"
+          )
+          .eq("id", id)
+          .eq("user_id", user.id)
+          .maybeSingle();
+        if (fallback.error) {
+          console.error("Failed to load document:", fallback.error);
+          throw new ApiError("SERVER", "Could not load document.", true);
+        }
+        doc = fallback.data as Record<string, unknown> | null;
+      } else if (mid.error) {
+        console.error("Failed to load document:", mid.error);
         throw new ApiError("SERVER", "Could not load document.", true);
+      } else {
+        doc = mid.data as Record<string, unknown> | null;
       }
-      doc = fallback.data as Record<string, unknown> | null;
     } else if (primary.error) {
       console.error("Failed to load document:", primary.error);
       throw new ApiError("SERVER", "Could not load document.", true);
@@ -134,6 +152,12 @@ export async function GET(_request: Request, context: RouteContext) {
       createdAt: doc.created_at,
       originalFileUrl,
       sourceUrl,
+      teachingBoard:
+        doc.teaching_board && typeof doc.teaching_board === "object"
+          ? doc.teaching_board
+          : {},
+      lastPageNumber:
+        typeof doc.last_page_number === "number" ? doc.last_page_number : null,
       pages: pagesWithUrls,
     });
   } catch (error) {

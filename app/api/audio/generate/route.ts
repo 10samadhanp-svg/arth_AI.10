@@ -10,7 +10,11 @@ import {
 } from "@/lib/api/quota";
 import { parseJson } from "@/lib/api/validate";
 import { generateSpeechWithGeminiTts } from "@/lib/ai/gemini";
-import { SUPPORTED_LANGUAGES, type SupportedLanguage } from "@/lib/ai/schemas";
+import {
+  EXPLANATION_LEVELS,
+  SUPPORTED_LANGUAGES,
+  type SupportedLanguage,
+} from "@/lib/ai/schemas";
 import { buildTutorSpeechText, sanitizeForSpeech } from "@/lib/audio/tts-text";
 
 const EXPLANATION_PARTS = [
@@ -37,10 +41,25 @@ const diagramComponentAudioSchema = z.object({
   language: z.enum(SUPPORTED_LANGUAGES).optional().default("en"),
 });
 
+const diagramWalkthroughAudioSchema = z.object({
+  diagramId: z.string().uuid("Invalid diagram ID."),
+  walkthrough: z.literal(true),
+  language: z.enum(SUPPORTED_LANGUAGES).optional().default("en"),
+});
+
+const documentLessonAudioSchema = z.object({
+  documentId: z.string().uuid("Invalid document ID."),
+  pageNumber: z.number().int().positive(),
+  language: z.enum(SUPPORTED_LANGUAGES).optional().default("en"),
+  level: z.enum(EXPLANATION_LEVELS).optional().default("simple"),
+});
+
 const audioGenerateRequestSchema = z.union([
   explanationAudioSchema,
   messageAudioSchema,
   diagramComponentAudioSchema,
+  diagramWalkthroughAudioSchema,
+  documentLessonAudioSchema,
 ]);
 
 const SIGNED_URL_TTL_SECONDS = 3600;
@@ -201,6 +220,132 @@ export async function POST(request: Request) {
 
       folder = `${user.id}/${conv.document_id}/audio`;
       cacheKeyBase = `msg|${body.messageId}`;
+    } else if ("documentId" in body) {
+      // Saved Document Studio teaching board (or fallback to extracted page text)
+      const { data: doc, error: docErr } = await supabase
+        .from("documents")
+        .select("id, title")
+        .eq("id", body.documentId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (docErr) {
+        console.error("Failed to verify document for audio:", docErr);
+        throw new ApiError("SERVER", "Could not load document.", true);
+      }
+      if (!doc) {
+        throw new ApiError("NOT_FOUND", "Document not found.", false);
+      }
+
+      language = normalizeLanguage(body.language);
+      let rawText = "";
+
+      const boardRes = await supabase
+        .from("documents")
+        .select("teaching_board")
+        .eq("id", body.documentId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (!boardRes.error && boardRes.data?.teaching_board) {
+        const boardMap = boardRes.data.teaching_board as Record<
+          string,
+          {
+            title?: string;
+            explanation?: string;
+            analogy?: string | null;
+            example?: string | null;
+            steps?: string[];
+            takeaways?: string[];
+          }
+        >;
+        const exactKey = `p${body.pageNumber}:${language}:${body.level}`;
+        const saved = boardMap[exactKey];
+        if (saved) {
+          rawText = [
+            saved.title ?? "",
+            saved.explanation ?? "",
+            ...(Array.isArray(saved.steps) ? saved.steps : []),
+            saved.analogy ? `Analogy: ${saved.analogy}` : "",
+            saved.example ? `Example: ${saved.example}` : "",
+            ...(Array.isArray(saved.takeaways) ? saved.takeaways : []),
+          ]
+            .filter(Boolean)
+            .join(". ");
+        }
+      }
+
+      if (!rawText) {
+        const { data: page } = await supabase
+          .from("document_pages")
+          .select("text")
+          .eq("document_id", body.documentId)
+          .eq("page_number", body.pageNumber)
+          .eq("user_id", user.id)
+          .maybeSingle();
+        rawText = typeof page?.text === "string" ? page.text : "";
+      }
+
+      speechText = sanitizeForSpeech(rawText, language);
+      if (!speechText) {
+        throw new ApiError(
+          "VALIDATION",
+          "This page has no readable text to speak.",
+          false
+        );
+      }
+
+      folder = `${user.id}/${body.documentId}/audio`;
+      cacheKeyBase = `doc|${body.documentId}|p${body.pageNumber}|${body.level}`;
+    } else if ("walkthrough" in body) {
+      // Full diagram guided narration walkthrough (read server-side)
+      const { data: diagram, error: diagErr } = await supabase
+        .from("diagrams")
+        .select("id, document_id, title, analysis")
+        .eq("id", body.diagramId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (diagErr) {
+        console.error("Failed to load diagram walkthrough for audio:", diagErr);
+        throw new ApiError("SERVER", "Could not load diagram.", true);
+      }
+      if (!diagram) {
+        throw new ApiError("NOT_FOUND", "Diagram not found.", false);
+      }
+
+      const rawAnalysis = diagram.analysis as {
+        narration?: Array<{ step: number; text: string }>;
+      } | null;
+
+      const steps = Array.isArray(rawAnalysis?.narration)
+        ? rawAnalysis.narration
+        : [];
+      if (steps.length === 0) {
+        throw new ApiError(
+          "VALIDATION",
+          "This diagram does not have guided narration steps yet.",
+          false
+        );
+      }
+
+      language = normalizeLanguage(body.language);
+      const rawText = steps
+        .map((s) => s.text.trim())
+        .filter(Boolean)
+        .join(" ");
+
+      speechText = sanitizeForSpeech(rawText, language);
+      if (!speechText) {
+        throw new ApiError(
+          "VALIDATION",
+          "This walkthrough has no readable text to speak.",
+          false
+        );
+      }
+
+      folder = `${user.id}/${diagram.document_id}/audio`;
+      cacheKeyBase = `diag-walk|${body.diagramId}`;
     } else {
       // Saved diagram component explanation (Mode 1 or Mode 2)
       const { data: diagram, error: diagErr } = await supabase
