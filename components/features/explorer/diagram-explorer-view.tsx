@@ -18,10 +18,23 @@ import {
 } from "lucide-react";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { Badge, Button, Card } from "@/components/ui";
-import { AudioPlayer } from "@/components/learning/audio-player";
+import { useLearningSync } from "@/components/learning/learning-sync-provider";
 import { SaveBundleButton } from "@/components/learning/save-bundle-button";
 import { ConnectionArrows } from "@/components/features/explorer/connection-arrows";
 import type { DiagramAnalysis, DiagramComponent } from "@/lib/ai/diagram";
+import {
+  LANGUAGE_LABELS,
+  SUPPORTED_LANGUAGES,
+  type SupportedLanguage,
+} from "@/lib/ai/schemas";
+
+const SPEECH_LOCALE: Record<SupportedLanguage, string> = {
+  en: "en-IN",
+  mr: "mr-IN",
+  hi: "hi-IN",
+  gu: "gu-IN",
+  kn: "kn-IN",
+};
 
 export interface DiagramExplorerViewProps {
   diagramId: string;
@@ -30,6 +43,7 @@ export interface DiagramExplorerViewProps {
   model: string | null;
   imageUrl: string | null;
   analysis: DiagramAnalysis;
+  initialAudioLanguage?: SupportedLanguage;
 }
 
 const MIN_ZOOM = 75;
@@ -55,8 +69,10 @@ export function DiagramExplorerView({
   model: initialModel,
   imageUrl,
   analysis: initialAnalysis,
+  initialAudioLanguage = "en",
 }: DiagramExplorerViewProps) {
   const { t } = useI18n();
+  const { loadAndPlay, track, activeSentenceText, isPlaying } = useLearningSync();
   const [analysis, setAnalysis] = useState<DiagramAnalysis>(initialAnalysis);
   const [model, setModel] = useState<string | null>(initialModel);
   const [reanalyzing, setReanalyzing] = useState(false);
@@ -71,8 +87,28 @@ export function DiagramExplorerView({
   const [announcement, setAnnouncement] = useState("");
   const [imgSize, setImgSize] = useState({ width: 1000, height: 700 });
   const [audioLoading, setAudioLoading] = useState(false);
+  const [walkthroughLoading, setWalkthroughLoading] = useState(false);
+  const [audioLanguage, setAudioLanguage] =
+    useState<SupportedLanguage>(initialAudioLanguage);
   const [audioUrls, setAudioUrls] = useState<Record<string, string>>({});
   const [audioError, setAudioError] = useState<string | null>(null);
+
+  // Derive active narration step automatically from the shared audio dock when
+  // the full diagram walkthrough is loaded/playing.
+  const isWalkthroughTrackActive = Boolean(
+    track && track.id.startsWith(`diag-walk-${diagramId}-`)
+  );
+  const syncedStepIndex = useMemo(() => {
+    if (!isWalkthroughTrackActive || !activeSentenceText || analysis.narration.length === 0) {
+      return -1;
+    }
+    const needle = activeSentenceText.trim().slice(0, 28).toLowerCase();
+    if (needle.length < 6) return -1;
+    return analysis.narration.findIndex((s) =>
+      s.text.toLowerCase().includes(needle)
+    );
+  }, [isWalkthroughTrackActive, activeSentenceText, analysis.narration]);
+  const effectiveStepIndex = syncedStepIndex >= 0 ? syncedStepIndex : stepIndex;
 
   const isGenerated = analysis.mode === "generated" || (!imageUrl && model === "ai-generated");
 
@@ -101,8 +137,8 @@ export function DiagramExplorerView({
 
   const selected = selectedId ? componentById.get(selectedId) ?? null : null;
   const activeStep =
-    stepIndex >= 0 && stepIndex < analysis.narration.length
-      ? analysis.narration[stepIndex]
+    effectiveStepIndex >= 0 && effectiveStepIndex < analysis.narration.length
+      ? analysis.narration[effectiveStepIndex]
       : null;
 
   const highlightedIds = useMemo(() => {
@@ -203,10 +239,102 @@ export function DiagramExplorerView({
     );
   };
 
+  const handlePlayWalkthrough = async () => {
+    if (analysis.narration.length === 0 || walkthroughLoading) return;
+    setAudioError(null);
+    const cacheKey = `walkthrough:${audioLanguage}`;
+    const fullTranscript = analysis.narration
+      .map((s) => s.text.trim())
+      .filter(Boolean)
+      .join(" ");
+
+    const playInDock = (url: string) => {
+      loadAndPlay({
+        id: `diag-walk-${diagramId}-${audioLanguage}`,
+        title: `${analysis.title} · Walkthrough`,
+        audioUrl: url,
+        transcript: fullTranscript,
+        language: audioLanguage,
+        targetType: "diagram",
+        targetId: diagramId,
+        documentId,
+        diagramId,
+        diagramComponentId: analysis.narration[0]?.componentIds[0] ?? null,
+        pageNumber,
+        sourceHref: `/explorer/${diagramId}`,
+        timingMode: "estimated",
+      });
+    };
+
+    if (audioUrls[cacheKey]) {
+      playInDock(audioUrls[cacheKey]);
+      return;
+    }
+
+    setWalkthroughLoading(true);
+    try {
+      const res = await fetch("/api/audio/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          diagramId,
+          walkthrough: true,
+          language: audioLanguage,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        audioUrl?: string;
+        error?: { message?: string };
+      };
+      if (!res.ok || !json.audioUrl) {
+        setAudioError(
+          json.error?.message ?? "Could not generate walkthrough audio right now."
+        );
+        return;
+      }
+      setAudioUrls((prev) => ({ ...prev, [cacheKey]: json.audioUrl! }));
+      playInDock(json.audioUrl);
+    } catch {
+      setAudioError("Network error while generating walkthrough audio.");
+    } finally {
+      setWalkthroughLoading(false);
+    }
+  };
+
   const handleListenSelected = async () => {
     if (!selected || audioLoading) return;
     setAudioError(null);
-    if (audioUrls[selected.id]) return;
+    const cacheKey = `${selected.id}:${audioLanguage}`;
+    const transcriptText = [
+      selected.name,
+      selected.explanation || "",
+      selected.sourceRef ? `Source: ${selected.sourceRef}` : "",
+    ]
+      .filter(Boolean)
+      .join(". ");
+
+    const playInDock = (url: string) => {
+      loadAndPlay({
+        id: `diag-${diagramId}-${cacheKey}`,
+        title: selected.name,
+        audioUrl: url,
+        transcript: transcriptText,
+        language: audioLanguage,
+        targetType: "diagram",
+        targetId: diagramId,
+        documentId,
+        diagramId,
+        diagramComponentId: selected.id,
+        pageNumber,
+        sourceHref: `/explorer/${diagramId}`,
+        timingMode: "estimated",
+      });
+    };
+
+    if (audioUrls[cacheKey]) {
+      playInDock(audioUrls[cacheKey]);
+      return;
+    }
 
     setAudioLoading(true);
     try {
@@ -216,7 +344,7 @@ export function DiagramExplorerView({
         body: JSON.stringify({
           diagramId,
           componentId: selected.id,
-          language: "en",
+          language: audioLanguage,
         }),
       });
       const json = (await res.json().catch(() => ({}))) as {
@@ -230,6 +358,7 @@ export function DiagramExplorerView({
           const utter = new SpeechSynthesisUtterance(
             `${selected.name}. ${selected.explanation}`
           );
+          utter.lang = SPEECH_LOCALE[audioLanguage];
           window.speechSynthesis.speak(utter);
           setAudioError(`${msg} Playing with your browser voice instead.`);
         } else {
@@ -237,13 +366,15 @@ export function DiagramExplorerView({
         }
         return;
       }
-      setAudioUrls((prev) => ({ ...prev, [selected.id]: json.audioUrl! }));
+      setAudioUrls((prev) => ({ ...prev, [cacheKey]: json.audioUrl! }));
+      playInDock(json.audioUrl);
     } catch {
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(
           `${selected.name}. ${selected.explanation}`
         );
+        utter.lang = SPEECH_LOCALE[audioLanguage];
         window.speechSynthesis.speak(utter);
         setAudioError("Network error. Playing with your browser voice instead.");
       } else {
@@ -736,25 +867,43 @@ export function DiagramExplorerView({
                 <h2 className="font-heading text-sm font-semibold text-ink">
                   Guided Narration
                 </h2>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="outline"
+                    loading={walkthroughLoading}
+                    disabled={walkthroughLoading}
+                    onClick={() => void handlePlayWalkthrough()}
+                    className="h-9 px-3 text-xs"
+                  >
+                    {!walkthroughLoading && (
+                      <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>
+                      {isWalkthroughTrackActive && isPlaying
+                        ? "Synced in dock"
+                        : walkthroughLoading
+                          ? "Generating..."
+                          : "Play walkthrough"}
+                    </span>
+                  </Button>
                   <Button
                     variant="outline"
                     className="h-9 px-3 text-xs"
-                    disabled={stepIndex <= 0}
-                    onClick={() => goToStep(stepIndex - 1)}
+                    disabled={effectiveStepIndex <= 0}
+                    onClick={() => goToStep(effectiveStepIndex - 1)}
                   >
                     <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Previous</span>
                   </Button>
                   <span className="font-mono text-xs text-ink-muted">
-                    {stepIndex >= 0 ? stepIndex + 1 : 0} /{" "}
+                    {effectiveStepIndex >= 0 ? effectiveStepIndex + 1 : 0} /{" "}
                     {analysis.narration.length}
                   </span>
                   <Button
                     variant="primary"
                     className="h-9 px-3 text-xs"
-                    disabled={stepIndex >= analysis.narration.length - 1}
-                    onClick={() => goToStep(stepIndex + 1)}
+                    disabled={effectiveStepIndex >= analysis.narration.length - 1}
+                    onClick={() => goToStep(effectiveStepIndex + 1)}
                   >
                     <span>Next</span>
                     <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -848,6 +997,25 @@ export function DiagramExplorerView({
                   {selected.explanation || "No explanation available."}
                 </p>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  <label className="flex shrink-0 items-center">
+                    <span className="sr-only">Audio language</span>
+                    <select
+                      value={audioLanguage}
+                      aria-label="Audio language"
+                      disabled={audioLoading}
+                      onChange={(event) => {
+                        setAudioLanguage(event.target.value as SupportedLanguage);
+                        setAudioError(null);
+                      }}
+                      className="h-8 rounded-control border border-border-subtle bg-surface px-2 text-xs font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                    >
+                      {SUPPORTED_LANGUAGES.map((code) => (
+                        <option key={code} value={code}>
+                          {LANGUAGE_LABELS[code].name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <Button
                     variant="outline"
                     loading={audioLoading}
@@ -917,14 +1085,6 @@ export function DiagramExplorerView({
                   <p role="alert" className="text-[11px] font-medium text-warning">
                     {audioError}
                   </p>
-                )}
-                {audioUrls[selected.id] && (
-                  <AudioPlayer
-                    src={audioUrls[selected.id]}
-                    label={`${selected.name} audio`}
-                    autoPlay
-                    onError={(msg) => setAudioError(msg)}
-                  />
                 )}
               </div>
 
@@ -1054,6 +1214,13 @@ export function DiagramExplorerView({
               </ul>
             </div>
           )}
+
+          {/* Honest 3D availability status */}
+          <div className="rounded-control border border-border-subtle bg-surface/60 p-3 text-xs text-ink-muted">
+            <span className="font-semibold text-ink">Interactive 3D: </span>
+            Not yet available in this build. Use the preserved 2D spatial diagram
+            with clickable components, arrows, and audio-synced walkthrough above.
+          </div>
         </Card>
       </div>
     </div>

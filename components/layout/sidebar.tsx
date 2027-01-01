@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   Bookmark,
   BookOpen,
+  FlaskConical,
   GitFork,
   LayoutGrid,
   Lightbulb,
@@ -20,7 +21,7 @@ import type { TranslationKey } from "@/lib/i18n";
 export interface SidebarNavItem {
   label: string;
   href: string;
-  icon: "dashboard" | "tutor" | "studio" | "explorer" | "bridge" | "library";
+  icon: "dashboard" | "tutor" | "studio" | "explorer" | "bridge" | "explore" | "library";
 }
 
 const DEFAULT_NAV_KEYS: Record<string, TranslationKey> = {
@@ -29,6 +30,7 @@ const DEFAULT_NAV_KEYS: Record<string, TranslationKey> = {
   "/studio": "nav.studio",
   "/explorer": "nav.explorer",
   "/concept-bridge": "nav.bridge",
+  "/explore": "nav.explore",
 };
 
 export interface SidebarUser {
@@ -43,6 +45,7 @@ export const defaultWorkspaceNavItems: SidebarNavItem[] = [
   { label: "Visual Studio", href: "/studio", icon: "studio" },
   { label: "Spatial Diagram Explorer", href: "/explorer", icon: "explorer" },
   { label: "Concept Bridge", href: "/concept-bridge", icon: "bridge" },
+  { label: "STEM Labs", href: "/explore", icon: "explore" },
 ];
 
 export const defaultUser: SidebarUser = {
@@ -57,6 +60,7 @@ const iconMap = {
   studio: BookOpen,
   explorer: Network,
   bridge: GitFork,
+  explore: FlaskConical,
   library: Bookmark,
 };
 

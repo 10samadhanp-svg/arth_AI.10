@@ -8,8 +8,10 @@ import { useTour } from "@/components/tour/tour-provider";
 import { STUDENT_REPLAY_PAGES } from "@/lib/tour/steps";
 import { Badge, Button, Card, Select, TextField } from "@/components/ui";
 import {
+  EXPLANATION_LEVELS,
   LANGUAGE_LABELS,
   SUPPORTED_LANGUAGES,
+  type ExplanationLevel,
   type SupportedLanguage,
 } from "@/lib/ai/schemas";
 import {
@@ -63,6 +65,10 @@ interface ProfilePayload {
   branch: string;
   semester: string;
   preferredLanguage: SupportedLanguage;
+  spokenLanguage?: SupportedLanguage;
+  explanationLevel?: ExplanationLevel;
+  preferencesColumnsAvailable?: boolean;
+  spokenAndLevelDbSaved?: boolean;
   uiLanguage?: UiLanguage;
   uiLanguageDbSaved?: boolean;
   role: string;
@@ -82,6 +88,12 @@ export function SettingsView() {
   const [semester, setSemester] = useState("");
   const [preferredLanguage, setPreferredLanguage] =
     useState<SupportedLanguage>("en");
+  const [spokenLanguage, setSpokenLanguage] =
+    useState<SupportedLanguage>("en");
+  const [explanationLevel, setExplanationLevel] =
+    useState<ExplanationLevel>("simple");
+  const [preferencesMigrationNeeded, setPreferencesMigrationNeeded] =
+    useState(false);
   const [uiLanguage, setSelectedUiLanguage] = useState<UiLanguage>(activeUiLang);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("student");
@@ -107,6 +119,13 @@ export function SettingsView() {
         setBranch(profile.branch || "Computer Engineering");
         setSemester(profile.semester ?? "");
         setPreferredLanguage(profile.preferredLanguage ?? "en");
+        setSpokenLanguage(
+          profile.spokenLanguage ?? profile.preferredLanguage ?? "en"
+        );
+        setExplanationLevel(profile.explanationLevel ?? "simple");
+        setPreferencesMigrationNeeded(
+          profile.preferencesColumnsAvailable === false
+        );
         if (profile.uiLanguage) {
           setSelectedUiLanguage(profile.uiLanguage);
         }
@@ -152,6 +171,8 @@ export function SettingsView() {
           branch: branch.trim() || null,
           semester: semester.trim() || null,
           preferredLanguage,
+          spokenLanguage,
+          explanationLevel,
           uiLanguage,
         }),
       });
@@ -170,14 +191,27 @@ export function SettingsView() {
       setBranch(json.branch ?? branch);
       setSemester(json.semester ?? "");
       setPreferredLanguage(json.preferredLanguage ?? preferredLanguage);
+      if (json.spokenLanguage) {
+        setSpokenLanguage(json.spokenLanguage);
+      }
+      if (json.explanationLevel) {
+        setExplanationLevel(json.explanationLevel);
+      }
+      if (json.spokenAndLevelDbSaved === false) {
+        setPreferencesMigrationNeeded(true);
+      } else if (json.spokenAndLevelDbSaved === true) {
+        setPreferencesMigrationNeeded(false);
+      }
       if (json.uiLanguage) {
         setSelectedUiLanguage(json.uiLanguage);
         setUiLanguage(json.uiLanguage);
       }
       setSavedMsg(
-        json.uiLanguageDbSaved === false
-          ? t("settings.savedCookieOnly")
-          : t("settings.savedMessage")
+        json.spokenAndLevelDbSaved === false
+          ? t("settings.preferencesSavedFallback")
+          : json.uiLanguageDbSaved === false
+            ? t("settings.savedCookieOnly")
+            : t("settings.savedMessage")
       );
       router.refresh();
     } catch {
@@ -329,7 +363,45 @@ export function SettingsView() {
                 setSavedMsg(null);
               }}
             />
+
+            <Select
+              name="spokenLanguage"
+              label={t("settings.spokenLanguage")}
+              options={LANGUAGE_OPTIONS}
+              value={spokenLanguage}
+              helperText={t("settings.spokenLanguageHelper")}
+              onChange={(event) => {
+                setSpokenLanguage(event.target.value as SupportedLanguage);
+                setSavedMsg(null);
+              }}
+            />
+
+            <Select
+              name="explanationLevel"
+              label={t("settings.explanationLevel")}
+              options={EXPLANATION_LEVELS.map((lvl) => ({
+                value: lvl,
+                label:
+                  lvl === "simple"
+                    ? t("settings.levelSimple")
+                    : lvl === "standard"
+                      ? t("settings.levelStandard")
+                      : t("settings.levelTechnical"),
+              }))}
+              value={explanationLevel}
+              helperText={t("settings.explanationLevelHelper")}
+              onChange={(event) => {
+                setExplanationLevel(event.target.value as ExplanationLevel);
+                setSavedMsg(null);
+              }}
+            />
           </div>
+
+          {preferencesMigrationNeeded && (
+            <p className="rounded-control border border-warning/30 bg-warning-bg px-3.5 py-2 text-xs text-warning">
+              {t("settings.preferencesMigrationNotice")}
+            </p>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4">
             <p className="text-xs text-ink-muted">

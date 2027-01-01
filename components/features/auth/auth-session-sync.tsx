@@ -9,6 +9,7 @@ const PROTECTED_PREFIXES = [
   "/studio",
   "/explorer",
   "/concept-bridge",
+  "/explore",
   "/tutor",
   "/library",
   "/quiz",

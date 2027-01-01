@@ -23,6 +23,7 @@ async function TutorLoader({
     quizId?: string;
     diagramId?: string;
     componentId?: string;
+    q?: string;
   }>;
 }) {
   const params = await searchParams;
@@ -119,6 +120,7 @@ async function TutorLoader({
       initialDiagramTitle={initialDiagramTitle}
       initialSelectedComponentId={initialSelectedComponentId}
       initialSelectedComponentName={initialSelectedComponentName}
+      initialQuestion={typeof params.q === "string" ? params.q.slice(0, 1000) : ""}
     />
   );
 }
@@ -133,6 +135,7 @@ export default function TutorPage({
     quizId?: string;
     diagramId?: string;
     componentId?: string;
+    q?: string;
   }>;
 }) {
   return (

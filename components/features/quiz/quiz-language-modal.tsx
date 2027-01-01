@@ -17,6 +17,8 @@ export interface QuizLanguageModalProps {
   onClose: () => void;
   language: SupportedLanguage;
   onLanguageChange: (language: SupportedLanguage) => void;
+  difficulty?: "standard" | "harder";
+  onDifficultyChange?: (difficulty: "standard" | "harder") => void;
   onConfirm: () => void;
   loading?: boolean;
 }
@@ -26,6 +28,8 @@ export function QuizLanguageModal({
   onClose,
   language,
   onLanguageChange,
+  difficulty = "standard",
+  onDifficultyChange,
   onConfirm,
   loading = false,
 }: QuizLanguageModalProps) {
@@ -48,15 +52,31 @@ export function QuizLanguageModal({
         </>
       }
     >
-      <Select
-        label={t("quiz.languageLabel")}
-        options={QUIZ_LANGUAGE_OPTIONS}
-        value={language}
-        disabled={loading}
-        onChange={(event) =>
-          onLanguageChange(event.target.value as SupportedLanguage)
-        }
-      />
+      <div className="flex flex-col gap-3">
+        <Select
+          label={t("quiz.languageLabel")}
+          options={QUIZ_LANGUAGE_OPTIONS}
+          value={language}
+          disabled={loading}
+          onChange={(event) =>
+            onLanguageChange(event.target.value as SupportedLanguage)
+          }
+        />
+        {onDifficultyChange && (
+          <Select
+            label="Difficulty"
+            options={[
+              { value: "standard", label: "Standard — core comprehension" },
+              { value: "harder", label: "Harder — deeper application" },
+            ]}
+            value={difficulty}
+            disabled={loading}
+            onChange={(event) =>
+              onDifficultyChange(event.target.value as "standard" | "harder")
+            }
+          />
+        )}
+      </div>
     </Modal>
   );
 }

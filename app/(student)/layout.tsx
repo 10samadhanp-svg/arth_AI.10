@@ -5,6 +5,8 @@ import { AppShell } from "@/components/layout";
 import { LogoutButton } from "@/components/features/auth/logout-button";
 import { I18nProvider } from "@/components/i18n/i18n-provider";
 import { TourProvider } from "@/components/tour/tour-provider";
+import { LearningSyncProvider } from "@/components/learning/learning-sync-provider";
+import { FloatingAudioDock } from "@/components/learning/floating-audio-dock";
 import { UI_LANG_COOKIE, normalizeUiLanguage } from "@/lib/i18n";
 import { getCurrentStudentProfile } from "@/lib/supabase/profile";
 import { connection } from "next/server";
@@ -24,18 +26,22 @@ async function StudentShell({ children }: { children: ReactNode }) {
 
   return (
     <I18nProvider initialLanguage={uiLanguage}>
-      <TourProvider>
-        <AppShell
-          user={{
-            name: profile.fullName,
-            subtitle: profile.subtitle,
-            initials: profile.initials,
-          }}
-          logoutSlot={<LogoutButton />}
-        >
-          {children}
-        </AppShell>
-      </TourProvider>
+      <LearningSyncProvider>
+        <TourProvider>
+          <AppShell
+            user={{
+              name: profile.fullName,
+              subtitle: profile.subtitle,
+              initials: profile.initials,
+            }}
+            logoutSlot={<LogoutButton />}
+            className="pb-28"
+          >
+            {children}
+          </AppShell>
+          <FloatingAudioDock />
+        </TourProvider>
+      </LearningSyncProvider>
     </I18nProvider>
   );
 }

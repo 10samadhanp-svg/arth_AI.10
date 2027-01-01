@@ -14,11 +14,21 @@ import {
   type BundleSnapshot,
 } from "@/lib/bundles/snapshot";
 
-const createBundleSchema = z.object({
-  itemType: z.enum(BUNDLE_ITEM_TYPES),
-  sourceId: z.string().uuid("Invalid source ID."),
-  title: z.string().trim().max(160).optional(),
-});
+const createBundleSchema = z.union([
+  z.object({
+    itemType: z.literal("note"),
+    mode: z.literal("quick"),
+    title: z.string().trim().min(1, "Please enter a note title.").max(160),
+    body: z.string().trim().min(1, "Please write your note.").max(4000),
+    subject: z.string().trim().max(120).optional().default("Quick Notes"),
+    tags: z.array(z.string().trim().min(1).max(32)).max(8).optional(),
+  }),
+  z.object({
+    itemType: z.enum(BUNDLE_ITEM_TYPES),
+    sourceId: z.string().uuid("Invalid source ID."),
+    title: z.string().trim().max(160).optional(),
+  }),
+]);
 
 const SIGNED_URL_TTL_SECONDS = 3600;
 
@@ -90,6 +100,62 @@ export async function POST(request: Request) {
   try {
     const { supabase, user } = await requireUser();
     const body = await parseJson(request, createBundleSchema);
+
+    // Freeform Quick Note (stored in existing study_bundles with item_type = 'note')
+    if ("mode" in body && body.mode === "quick") {
+      const noteId = crypto.randomUUID();
+      const content = {
+        sourceId: noteId,
+        conversationId: "",
+        documentId: "",
+        language: "en",
+        foundInDocument: false,
+        pageRefs: [],
+        fromDocument: null,
+        generalKnowledge: null,
+        legacySummary: body.body.slice(0, 600),
+        note: body.body,
+        practiceQuestion: null,
+        quickNote: true,
+        tags: body.tags ?? [],
+      };
+
+      const { data: created, error: insertError } = await supabase
+        .from("study_bundles")
+        .insert({
+          user_id: user.id,
+          document_id: null,
+          item_type: "note",
+          title: body.title.slice(0, 160),
+          subject: (body.subject || "Quick Notes").slice(0, 120),
+          content,
+        })
+        .select("id, title, subject, content, created_at")
+        .single();
+
+      if (insertError || !created) {
+        console.error("Failed to create quick note:", insertError);
+        throw new ApiError("SERVER", "Could not save quick note.", true);
+      }
+
+      return NextResponse.json(
+        {
+          bundleId: created.id as string,
+          note: {
+            id: created.id as string,
+            title: created.title as string,
+            subject: created.subject as string,
+            content: created.content,
+            createdAt: created.created_at as string,
+          },
+        },
+        { status: 201 }
+      );
+    }
+
+    if (!("sourceId" in body)) {
+      throw new ApiError("VALIDATION", "Missing sourceId for saved bundle.", false);
+    }
 
     // Prevent saving the same item twice for the same user
     const { data: existingRows } = await supabase

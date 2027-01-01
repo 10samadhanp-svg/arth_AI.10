@@ -12,7 +12,14 @@ import { Card } from "@/components/ui";
 import { DiagramExplorerView } from "@/components/features/explorer/diagram-explorer-view";
 import { DiagramUpgradeCard } from "@/components/features/explorer/diagram-upgrade-card";
 import { sanitizedDiagramAnalysisSchema } from "@/lib/ai/diagram";
+import { SUPPORTED_LANGUAGES, type SupportedLanguage } from "@/lib/ai/schemas";
 import { createClient } from "@/lib/supabase/server";
+
+function normalizeAudioLanguage(value: unknown): SupportedLanguage {
+  return SUPPORTED_LANGUAGES.includes(value as SupportedLanguage)
+    ? (value as SupportedLanguage)
+    : "en";
+}
 
 const uuidSchema = z.string().uuid();
 
@@ -137,6 +144,28 @@ async function DiagramLoader({
     );
   }
 
+  let initialAudioLanguage: SupportedLanguage = "en";
+  const prefPrimary = await supabase
+    .from("profiles")
+    .select("spoken_language, preferred_language")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (prefPrimary.error) {
+    const prefFallback = await supabase
+      .from("profiles")
+      .select("preferred_language")
+      .eq("id", user.id)
+      .maybeSingle();
+    initialAudioLanguage = normalizeAudioLanguage(
+      prefFallback.data?.preferred_language
+    );
+  } else {
+    initialAudioLanguage = normalizeAudioLanguage(
+      prefPrimary.data?.spoken_language ?? prefPrimary.data?.preferred_language
+    );
+  }
+
   return (
     <DiagramExplorerView
       diagramId={diagram.id as string}
@@ -145,6 +174,7 @@ async function DiagramLoader({
       model={(diagram.model as string | null) ?? null}
       imageUrl={imageUrl}
       analysis={parsed.data}
+      initialAudioLanguage={initialAudioLanguage}
     />
   );
 }
